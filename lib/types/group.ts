@@ -1,9 +1,12 @@
 export type GroupRole = "admin" | "member" | "owner";
+
 export type GroupMember = {
   id: string;
   user_id: string;
   group_id: string;
   role: GroupRole;
+  user_name?: string;
+  user_email?: string;
   joined_at: string;
   is_active: boolean;
 };
@@ -15,6 +18,11 @@ export type Group = {
   members?: GroupMember[];
 };
 
+export type GroupPayload = {
+  name: string;
+  type: string;
+};
+
 export type GroupSummary = {
   totalGroups: number;
   totalMembers: number;
@@ -24,4 +32,26 @@ export type GroupSummary = {
 export type GroupListResponse = {
   summary: GroupSummary;
   data: Group[];
+};
+
+export type GroupDetailResponse = {
+  data: Group;
+};
+
+export type GroupInvitation = {
+  id: string;
+  group_id: string;
+  inviter_user_id: string;
+  invitee_email: string;
+  token: string;
+  role: "admin" | "member";
+  status: string;
+  expired_at: string;
+  created_at: string;
+};
+
+export type PendingInvitation = GroupInvitation & {
+  group_name: string;
+  group_type: string;
+  inviter_name: string;
 };

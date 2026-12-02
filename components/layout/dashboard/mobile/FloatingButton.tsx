@@ -15,8 +15,13 @@ export function FloatingButton() {
       openModal("account");
       return;
     }
+    if (pathname === "/dashboard/groups") {
+      openModal("group");
+      return;
+    }
     if (
       pathname.startsWith("/dashboard/transactions") ||
+      pathname.startsWith("/dashboard/groups/") ||
       pathname === "/dashboard"
     ) {
       openModal("transaction");

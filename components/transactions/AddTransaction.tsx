@@ -38,7 +38,7 @@ const createInitialForm = (scope: Scope) => ({
 
 interface AddTransactionProps {
   open: boolean;
-  setForm: (form: TransactionPayload) => void;
+  setForm?: (form: TransactionPayload) => void;
   onClose: () => void;
   onSubmit: () => void;
   scope?: Scope;
@@ -153,15 +153,19 @@ const AddTransaction = ({
   }, [open]);
 
   useEffect(() => {
-    void fetchCategories();
-  }, [fetchCategories]);
+    if (open) {
+      void fetchCategories();
+    }
+  }, [fetchCategories, open]);
 
   useEffect(() => {
-    void fetchAccounts();
-  }, [fetchAccounts]);
+    if (open) {
+      void fetchAccounts();
+    }
+  }, [fetchAccounts, open]);
 
   useEffect(() => {
-    if (selectedCategory) {
+    if (selectedCategory && setForm) {
       setForm({
         ...formData,
         type: transactionType,
@@ -408,13 +412,13 @@ const AddTransaction = ({
                         fetchAccounts={fetchAccounts}
                         handleInputChange={handleInputChange}
                         renderCategoryContent={renderCategoryContent}
-                        accounts={accounts}
+                        accounts={scopedAccounts}
                         renderFetchError={renderFetchError}
                       />
                     </TabsContent>
                     <TabsContent value="income" className="my-2 space-y-3">
                       <IncomeForm
-                        accounts={accounts}
+                        accounts={scopedAccounts}
                         isAccountsLoading={isAccountsLoading}
                         accountsError={scopedAccountsError}
                         isAccountFieldDisabled={isAccountFieldDisabled}

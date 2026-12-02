@@ -1,89 +1,772 @@
-import { Wallet, TrendingUp, TrendingDown } from "lucide-react";
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import axios from "axios";
+import {
+  ArrowLeft,
+  CreditCard,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { Card, CardContent } from "../ui/card";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Skeleton } from "../ui/skeleton";
 import MemberList from "./MemberList";
 import TransactionList from "./TransactionList";
-import type { Group, GroupMember, GroupTransaction } from "./types";
+import AddGroupModal from "./AddGroupModal";
+import AddMemberModal from "./AddMemberModal";
+import AddTransaction from "../transactions/AddTransaction";
+import EditTransaction from "../transactions/EditTransaction";
+import TransactionDateFilterDialog from "../transactions/TransactionDateFilterDialog";
+import { AddAccountModal } from "../accounts/AddAccountModal";
+import DialogDelete from "../DialogDelete";
+import { useUser } from "../providers/UserProvider";
+import { useModalStore } from "@/store/useModalStore";
+import { del, get, post, put } from "@/lib/axios";
+import { toastError, toastSuccess } from "@/lib/toast";
+import {
+  accountTypeStyles,
+  createInitialAccountForm,
+  formatMoney,
+} from "@/lib/accountHelpers";
+import type {
+  Group,
+  GroupDetailResponse,
+  GroupInvitation,
+  GroupMember,
+  GroupPayload,
+} from "@/lib/types/group";
+import type {
+  Account,
+  AccountListResponse,
+  AccountPayload,
+  AddAccountFormData,
+} from "@/lib/types/account";
+import type {
+  Transaction,
+  TransactionListResponse,
+  TransactionSummary,
+} from "@/lib/types/transaction";
 
 type Props = {
-  group: Group;
-  members: GroupMember[];
-  transactions: GroupTransaction[];
-  isAdmin: boolean;
-  onBack: () => void;
-  onOpenAddMember: () => void;
-  onOpenAddTransaction: () => void;
+  groupId: string;
 };
 
-export default function GroupDetailView({
-  group,
-  members,
-  transactions,
-}: Props) {
-  const balance = group.totalIncome - group.totalExpense;
+type DateRange = {
+  start?: string;
+  end?: string;
+};
+
+type ConfirmDialogState =
+  | { kind: "deleteTransaction"; transactionId: string }
+  | { kind: "deleteGroup" }
+  | { kind: "leaveGroup" }
+  | { kind: "removeMember"; member: GroupMember }
+  | null;
+
+function extractApiError(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as
+      | { error?: string; message?: string }
+      | string
+      | undefined;
+    return (
+      (typeof data === "object" && (data?.error || data?.message)) ||
+      (typeof data === "string" ? data : null) ||
+      err.message ||
+      fallback
+    );
+  }
+  return fallback;
+}
+
+export default function GroupDetailView({ groupId }: Props) {
+  const router = useRouter();
+  const { user, isLoading: isUserLoading } = useUser();
+  const { isOpen, openModal, closeModal } = useModalStore();
+
+  const [group, setGroup] = useState<Group | null>(null);
+  const [groupAccounts, setGroupAccounts] = useState<Account[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [txSummary, setTxSummary] = useState<TransactionSummary | null>(null);
+  const [pendingInvitations, setPendingInvitations] = useState<
+    GroupInvitation[]
+  >([]);
+
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isTxRefreshing, setIsTxRefreshing] = useState(false);
+  const [isMutating, setIsMutating] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const [dateRange, setDateRange] = useState<DateRange>({});
+  const [filterStartDate, setFilterStartDate] = useState("");
+  const [filterEndDate, setFilterEndDate] = useState("");
+  const [showFilterModal, setShowFilterModal] = useState(false);
+
+  const [openEditGroup, setOpenEditGroup] = useState(false);
+  const [openAddMember, setOpenAddMember] = useState(false);
+  const [openAddAccount, setOpenAddAccount] = useState(false);
+  const [accountForm, setAccountForm] = useState<AddAccountFormData>(
+    createInitialAccountForm()
+  );
+
+  const [selectedTransactionId, setSelectedTransactionId] = useState<
+    string | null
+  >(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>(null);
+
+  const buildDateQuery = useCallback((range?: DateRange) => {
+    const params = new URLSearchParams();
+    if (range?.start) params.set("start_date", range.start);
+    if (range?.end) params.set("end_date", range.end);
+    const query = params.toString();
+    return query ? `?${query}` : "";
+  }, []);
+
+  const members = useMemo(
+    () => (group?.members ?? []).filter((m) => m.is_active),
+    [group?.members]
+  );
+
+  const myMember = useMemo(
+    () => members.find((m) => m.user_id === user?.data?.id),
+    [members, user?.data?.id]
+  );
+  const myRole = myMember?.role;
+  const isAdmin = myRole === "owner" || myRole === "admin";
+  const isOwner = myRole === "owner";
+
+  const memberNameByUserId = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const m of members) {
+      map[m.user_id] = m.user_name || m.user_email || "Anggota";
+    }
+    return map;
+  }, [members]);
+
+  const fetchTransactions = useCallback(
+    async (range?: DateRange) => {
+      setIsTxRefreshing(true);
+      try {
+        const query = buildDateQuery(range ?? dateRange);
+        const res = await get<TransactionListResponse>(
+          `/transactions/group/${groupId}${query}`
+        );
+        setTransactions(res.data ?? []);
+        setTxSummary(res.summary ?? null);
+      } catch (err) {
+        toastError(extractApiError(err, "Gagal memuat transaksi grup"));
+      } finally {
+        setIsTxRefreshing(false);
+      }
+    },
+    [buildDateQuery, dateRange, groupId]
+  );
+
+  const fetchGroupWorkspace = useCallback(async () => {
+    if (!user?.data?.id) return;
+    setFetchError(null);
+    try {
+      const [groupRes, txRes, accRes] = await Promise.all([
+        get<GroupDetailResponse>(`/groups/${groupId}`),
+        get<TransactionListResponse>(
+          `/transactions/group/${groupId}${buildDateQuery(dateRange)}`
+        ),
+        get<AccountListResponse>(`/accounts/user/${user.data.id}`),
+      ]);
+
+      const loadedGroup = groupRes.data;
+      setGroup(loadedGroup);
+      setTransactions(txRes.data ?? []);
+      setTxSummary(txRes.summary ?? null);
+      setGroupAccounts(
+        (accRes.data ?? []).filter(
+          (acc) => acc.scope === "group" && acc.group_id === groupId
+        )
+      );
+
+      const activeMembers = (loadedGroup.members ?? []).filter(
+        (m) => m.is_active
+      );
+      const role = activeMembers.find(
+        (m) => m.user_id === user.data.id
+      )?.role;
+      if (role === "owner" || role === "admin") {
+        const invRes = await get<{ data: GroupInvitation[] }>(
+          `/invitations/group/${groupId}`
+        ).catch(() => ({ data: [] }));
+        setPendingInvitations(invRes.data ?? []);
+      } else {
+        setPendingInvitations([]);
+      }
+    } catch (err) {
+      setFetchError(extractApiError(err, "Gagal memuat detail grup"));
+    } finally {
+      setIsInitialLoading(false);
+    }
+  }, [buildDateQuery, dateRange, groupId, user?.data?.id]);
+
+  useEffect(() => {
+    if (!isUserLoading && user?.data?.id) {
+      void fetchGroupWorkspace();
+    }
+  }, [fetchGroupWorkspace, isUserLoading, user?.data?.id]);
+
+  const totalGroupBalance = useMemo(
+    () =>
+      groupAccounts.reduce((sum, acc) => sum + (Number(acc.balance) || 0), 0),
+    [groupAccounts]
+  );
+
+  const derivedSummary = useMemo(() => {
+    if (txSummary) return txSummary;
+    return transactions.reduce(
+      (acc, t) => {
+        const amount = Math.abs(t.total_amount ?? 0);
+        if (t.type === "income") acc.totalIncome += amount;
+        if (t.type === "expense") acc.totalExpense += amount;
+        acc.totalCount += 1;
+        return acc;
+      },
+      { totalCount: 0, totalIncome: 0, totalExpense: 0 }
+    );
+  }, [transactions, txSummary]);
+
+  const selectedTransaction = useMemo(
+    () => transactions.find((t) => t.id === selectedTransactionId) ?? null,
+    [selectedTransactionId, transactions]
+  );
+
+  const isDateRangeInvalid =
+    filterStartDate.length > 0 &&
+    filterEndDate.length > 0 &&
+    new Date(filterEndDate) < new Date(filterStartDate);
+
+  const handleOpenDateFilter = () => {
+    setFilterStartDate(dateRange.start ?? "");
+    setFilterEndDate(dateRange.end ?? "");
+    setShowFilterModal(true);
+  };
+
+  const handleApplyDateFilter = () => {
+    const nextRange: DateRange = {
+      start: filterStartDate || undefined,
+      end: filterEndDate || undefined,
+    };
+    setDateRange(nextRange);
+    setShowFilterModal(false);
+    void fetchTransactions(nextRange);
+  };
+
+  const handleResetDateFilter = () => {
+    setFilterStartDate("");
+    setFilterEndDate("");
+    setDateRange({});
+    setShowFilterModal(false);
+    void fetchTransactions({});
+  };
+
+  const handleEditGroup = async (payload: GroupPayload) => {
+    setIsMutating(true);
+    try {
+      const res = await put<GroupDetailResponse, GroupPayload>(
+        `/groups/${groupId}`,
+        payload
+      );
+      setGroup(res.data);
+      setOpenEditGroup(false);
+      toastSuccess("Grup berhasil diperbarui");
+      return true;
+    } catch (err) {
+      toastError(extractApiError(err, "Gagal memperbarui grup"));
+      return false;
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleSendInvitation = async (data: {
+    invitee_email: string;
+    role: "admin" | "member";
+  }): Promise<GroupInvitation | null> => {
+    setIsMutating(true);
+    try {
+      const res = await post<{ data: GroupInvitation }>("/invitations", {
+        group_id: groupId,
+        invitee_email: data.invitee_email,
+        role: data.role,
+      });
+      toastSuccess("Undangan berhasil dibuat");
+      if (res.data) {
+        setPendingInvitations((prev) => [res.data, ...prev]);
+      }
+      return res.data ?? null;
+    } catch (err) {
+      toastError(extractApiError(err, "Gagal mengirim undangan"));
+      return null;
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleRevokeInvitation = async (invitationId: string) => {
+    setIsMutating(true);
+    try {
+      await del(`/invitations/${invitationId}`);
+      setPendingInvitations((prev) =>
+        prev.filter((inv) => inv.id !== invitationId)
+      );
+      toastSuccess("Undangan berhasil dibatalkan");
+    } catch (err) {
+      toastError(extractApiError(err, "Gagal membatalkan undangan"));
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleCreateGroupAccount = async (
+    e: React.FormEvent<HTMLFormElement>
+  ) => {
+    e.preventDefault();
+    setIsMutating(true);
+    try {
+      const payload: AccountPayload = {
+        group_id: groupId,
+        name: accountForm.name.trim(),
+        type: accountForm.type,
+        number: accountForm.number?.trim() || null,
+        first_balance: accountForm.first_balance || 0,
+        currency: accountForm.currency?.trim() || "IDR",
+        scope: "group",
+        is_shared: true,
+        is_active: true,
+      };
+      await post("/accounts", payload);
+      setAccountForm(createInitialAccountForm());
+      setOpenAddAccount(false);
+      toastSuccess("Rekening grup berhasil ditambahkan");
+      await fetchGroupWorkspace();
+    } catch (err) {
+      toastError(extractApiError(err, "Gagal membuat rekening grup"));
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmDialog) return;
+    setIsMutating(true);
+    try {
+      if (confirmDialog.kind === "deleteTransaction") {
+        await del(`/transactions/${confirmDialog.transactionId}`);
+        setConfirmDialog(null);
+        toastSuccess("Transaksi berhasil dihapus");
+        await fetchGroupWorkspace();
+        return;
+      }
+      if (confirmDialog.kind === "deleteGroup") {
+        await del(`/groups/${groupId}`);
+        setConfirmDialog(null);
+        toastSuccess("Grup berhasil dihapus");
+        router.replace("/dashboard/groups");
+        router.refresh();
+        return;
+      }
+      if (confirmDialog.kind === "leaveGroup" && user?.data?.id) {
+        await del(`/groups/${groupId}/members/${user.data.id}`);
+        setConfirmDialog(null);
+        toastSuccess("Anda telah keluar dari grup");
+        router.replace("/dashboard/groups");
+        router.refresh();
+        return;
+      }
+      if (confirmDialog.kind === "removeMember") {
+        await del(`/groups/${groupId}/members/${confirmDialog.member.user_id}`);
+        setConfirmDialog(null);
+        toastSuccess("Anggota berhasil dikeluarkan");
+        await fetchGroupWorkspace();
+      }
+    } catch (err) {
+      toastError(extractApiError(err, "Gagal memproses aksi"));
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const confirmDialogCopy = useMemo(() => {
+    if (!confirmDialog) {
+      return { title: "", description: "", confirmLabel: "Hapus" };
+    }
+    switch (confirmDialog.kind) {
+      case "deleteTransaction":
+        return {
+          title: "Hapus Transaksi",
+          description:
+            "Apakah Anda yakin ingin menghapus transaksi grup ini? Saldo rekening akan otomatis disesuaikan.",
+          confirmLabel: "Hapus",
+        };
+      case "deleteGroup":
+        return {
+          title: "Hapus Grup",
+          description:
+            "Semua data anggota, rekening grup, dan transaksi dalam grup ini akan terhapus permanen.",
+          confirmLabel: "Hapus Grup",
+        };
+      case "leaveGroup":
+        return {
+          title: "Keluar dari Grup",
+          description:
+            "Anda tidak akan lagi memiliki akses ke transaksi dan rekening grup ini setelah keluar.",
+          confirmLabel: "Keluar",
+        };
+      case "removeMember": {
+        const name =
+          confirmDialog.member.user_name ||
+          confirmDialog.member.user_email ||
+          "anggota ini";
+        return {
+          title: "Keluarkan Anggota",
+          description: `Apakah Anda yakin ingin mengeluarkan ${name} dari grup?`,
+          confirmLabel: "Keluarkan",
+        };
+      }
+    }
+  }, [confirmDialog]);
+
+  if (isInitialLoading || isUserLoading) {
+    return (
+      <div className="space-y-4 sm:space-y-6">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="h-32 rounded-xl" />
+        </div>
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+          <Skeleton className="h-80 rounded-xl lg:col-span-2" />
+          <Skeleton className="h-80 rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (fetchError || !group) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/dashboard/groups"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Kembali ke Daftar Grup
+        </Link>
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <p>{fetchError ?? "Grup tidak ditemukan"}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchGroupWorkspace()}
+            className="mt-3"
+          >
+            Coba lagi
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* summary cards */}
-      <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-        <Card className="shadow-sm">
-          <CardContent className="p-5 sm:p-6">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Saldo Grup</span>
-              <Wallet className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <div
-              className={`text-3xl font-semibold ${
-                balance >= 0
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-red-600 dark:text-red-400"
-              }`}
+    <>
+      <AddTransaction
+        open={isOpen("transaction")}
+        onClose={() => closeModal("transaction")}
+        onSubmit={() => void fetchGroupWorkspace()}
+        scope="group"
+        groupId={groupId}
+      />
+
+      <EditTransaction
+        open={isOpen("editTransaction")}
+        transaction={selectedTransaction}
+        onClose={() => {
+          closeModal("editTransaction");
+          setSelectedTransactionId(null);
+        }}
+        onSubmit={() => void fetchGroupWorkspace()}
+      />
+
+      <TransactionDateFilterDialog
+        open={showFilterModal}
+        onClose={() => setShowFilterModal(false)}
+        startDate={filterStartDate}
+        endDate={filterEndDate}
+        onStartDateChange={setFilterStartDate}
+        onEndDateChange={setFilterEndDate}
+        onApply={handleApplyDateFilter}
+        onReset={handleResetDateFilter}
+        isRangeInvalid={isDateRangeInvalid}
+        isRefreshing={isTxRefreshing}
+      />
+
+      <AddGroupModal
+        open={openEditGroup}
+        onOpenChange={setOpenEditGroup}
+        mode="edit"
+        initialData={{ name: group.name, type: group.type }}
+        onSubmit={handleEditGroup}
+        isLoading={isMutating}
+      />
+
+      <AddMemberModal
+        open={openAddMember}
+        onOpenChange={setOpenAddMember}
+        onSubmit={handleSendInvitation}
+        isLoading={isMutating}
+      />
+
+      <AddAccountModal
+        open={openAddAccount}
+        formData={accountForm}
+        onClose={() => setOpenAddAccount(false)}
+        onChange={setAccountForm}
+        onSubmit={handleCreateGroupAccount}
+        isLoading={isMutating}
+      />
+
+      <DialogDelete
+        open={confirmDialog !== null}
+        title={confirmDialogCopy.title}
+        description={confirmDialogCopy.description}
+        confirmLabel={confirmDialogCopy.confirmLabel}
+        onClose={() => setConfirmDialog(null)}
+        onDelete={() => void handleConfirmAction()}
+        isLoading={isMutating}
+      />
+
+      <div className="space-y-4 sm:space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <Link
+              href="/dashboard/groups"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground hover:text-foreground"
             >
-              Rp {Math.abs(balance).toLocaleString("id-ID")}
+              <ArrowLeft className="h-4 w-4" />
+              Kembali ke Daftar Grup
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
+                {group.name}
+              </h2>
+              <Badge variant="outline">{group.type}</Badge>
+              {myRole && (
+                <Badge variant="secondary" className="capitalize">
+                  {myRole}
+                </Badge>
+              )}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {balance >= 0 ? "Surplus" : "Defisit"}
-            </p>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card className="shadow-sm">
-          <CardContent className="p-5 sm:p-6">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Total Pemasukan
-              </span>
-              <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="text-3xl font-semibold text-emerald-600 dark:text-emerald-400">
-              Rp {group.totalIncome.toLocaleString("id-ID")}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">Total income</p>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-sm">
-          <CardContent className="p-5 sm:p-6">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Total Pengeluaran
-              </span>
-              <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />
-            </div>
-            <div className="text-3xl font-semibold text-red-600 dark:text-red-400">
-              Rp {group.totalExpense.toLocaleString("id-ID")}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">Total expense</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* main grid: transaksi + anggota */}
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <TransactionList transactions={transactions} />
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenEditGroup(true)}
+                className="gap-1.5"
+              >
+                <Pencil className="h-4 w-4" />
+                Edit Grup
+              </Button>
+            )}
+            {isOwner ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmDialog({ kind: "deleteGroup" })}
+                className="gap-1.5"
+              >
+                <Trash2 className="h-4 w-4" />
+                Hapus Grup
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmDialog({ kind: "leaveGroup" })}
+                className="gap-1.5 text-red-600 hover:text-red-700"
+              >
+                <LogOut className="h-4 w-4" />
+                Keluar Grup
+              </Button>
+            )}
+          </div>
         </div>
-        <MemberList members={members} />
+
+        {/* Summary Cards */}
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          <Card className="shadow-sm">
+            <CardContent className="p-5 sm:p-6">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  Saldo Rekening Grup
+                </span>
+                <Wallet className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-semibold text-foreground">
+                Rp {totalGroupBalance.toLocaleString("id-ID")}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {groupAccounts.length} rekening bersama
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm">
+            <CardContent className="p-5 sm:p-6">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  Pemasukan Grup
+                </span>
+                <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-semibold text-emerald-600 dark:text-emerald-400">
+                Rp {derivedSummary.totalIncome.toLocaleString("id-ID")}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Periode terpilih
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm">
+            <CardContent className="p-5 sm:p-6">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  Pengeluaran Grup
+                </span>
+                <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-semibold text-red-600 dark:text-red-400">
+                Rp {derivedSummary.totalExpense.toLocaleString("id-ID")}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Periode terpilih
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Group Shared Accounts */}
+        <Card className="shadow-sm">
+          <CardContent className="p-5 sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-emerald-600" />
+                <h3 className="text-base font-semibold text-foreground">
+                  Rekening Grup
+                </h3>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setOpenAddAccount(true)}
+                className="gap-1.5"
+              >
+                <Plus className="h-4 w-4" />
+                Tambah Rekening Grup
+              </Button>
+            </div>
+
+            {groupAccounts.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+                Belum ada rekening grup. Tambahkan minimal 1 rekening grup agar
+                anggota dapat mencatat transaksi grup.
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {groupAccounts.map((acc) => {
+                  const style =
+                    accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
+                  const Icon = style.icon;
+                  return (
+                    <div
+                      key={acc.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border/80 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className={`shrink-0 rounded-lg p-2 ${style.color}`}>
+                          <Icon className="h-4 w-4 text-white" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {acc.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground uppercase">
+                            {acc.type}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-foreground">
+                        {formatMoney(acc.balance ?? 0, acc.currency || "IDR")}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Main Grid: Transactions + Members */}
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <TransactionList
+              transactions={transactions}
+              memberNameByUserId={memberNameByUserId}
+              isLoading={isTxRefreshing}
+              isActionDisabled={isMutating || isTxRefreshing}
+              onEdit={(id) => {
+                setSelectedTransactionId(id);
+                openModal("editTransaction");
+              }}
+              onDelete={(id) =>
+                setConfirmDialog({ kind: "deleteTransaction", transactionId: id })
+              }
+              onOpenAddTransaction={() => openModal("transaction")}
+              onOpenDateFilter={handleOpenDateFilter}
+            />
+          </div>
+
+          <div className="lg:col-span-1">
+            <MemberList
+              members={members}
+              currentUserId={user?.data?.id}
+              myRole={myRole}
+              pendingInvitations={pendingInvitations}
+              onOpenInvite={() => setOpenAddMember(true)}
+              onRemoveMember={(member) =>
+                setConfirmDialog({ kind: "removeMember", member })
+              }
+              onRevokeInvitation={(invId) =>
+                void handleRevokeInvitation(invId)
+              }
+              isMutating={isMutating}
+            />
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

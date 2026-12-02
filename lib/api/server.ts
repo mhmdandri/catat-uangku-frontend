@@ -2,7 +2,11 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL!;
+const APP_URL = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "http://localhost:3000"
+).replace(/\/+$/, "");
 
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 

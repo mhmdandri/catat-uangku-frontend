@@ -1,193 +1,184 @@
 "use client";
-import {
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  Coffee,
-  ShoppingBag,
-  Home,
-  Car,
-  Pizza,
-  Heart,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import TitleCard from "@/components/dashboard/TitleCard";
 import { MonthlyFinanceChart } from "@/components/dashboard/MonthlyChart";
 import { CategoryExpenseChart } from "@/components/dashboard/CategoryChart";
 import { RecentTransactionsCard } from "@/components/dashboard/RecentTrxCard";
-import { GoalsCard } from "@/components/dashboard/GoalsCard";
-import { BudgetCard } from "@/components/dashboard/BudgetCard";
+import { AccountOverviewCard } from "@/components/dashboard/AccountOverviewCard";
+import { CashflowSummaryCard } from "@/components/dashboard/CashflowSummaryCard";
 import AddTransaction from "@/components/transactions/AddTransaction";
 import { useModalStore } from "@/store/useModalStore";
+import { useUser } from "@/components/providers/UserProvider";
+import { get } from "@/lib/axios";
+import { Button } from "@/components/ui/button";
+import type {
+  DashboardSummaryData,
+  DashboardSummaryResponse,
+} from "@/lib/types/dashboard";
+
+const EMPTY_CURRENT_MONTH = {
+  total_income: 0,
+  total_expense: 0,
+  net_cashflow: 0,
+  transaction_count: 0,
+};
 
 export default function DashboardPage() {
   const { isOpen, closeModal } = useModalStore();
-  const userData = {
-    totalBalance: 12500000,
-    totalIncome: 8000000,
-    totalExpense: 1365000,
-  };
+  const { user, isLoading: isUserLoading } = useUser();
+
+  const [summary, setSummary] = useState<DashboardSummaryData | null>(null);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const fetchDashboardSummary = useCallback(async () => {
+    if (!user?.data?.id) {
+      if (!isUserLoading) {
+        setIsSummaryLoading(false);
+      }
+      return;
+    }
+
+    setIsSummaryLoading(true);
+    setFetchError(null);
+    try {
+      const res = await get<DashboardSummaryResponse>(
+        "/dashboard/summary?months=6"
+      );
+      setSummary(res.data ?? null);
+    } catch {
+      setFetchError("Gagal memuat ringkasan dashboard");
+    } finally {
+      setIsSummaryLoading(false);
+    }
+  }, [isUserLoading, user?.data?.id]);
+
+  useEffect(() => {
+    if (!isUserLoading && user?.data?.id) {
+      void fetchDashboardSummary();
+    } else if (!isUserLoading && !user?.data?.id) {
+      setIsSummaryLoading(false);
+    }
+  }, [fetchDashboardSummary, isUserLoading, user?.data?.id]);
+
+  const isLoading = isUserLoading || (isSummaryLoading && !summary);
+
+  const primaryAccountSummary = summary?.accounts_summary?.[0];
+  const totalBalance = primaryAccountSummary?.totalBalance ?? 0;
+  const primaryCurrency = primaryAccountSummary?.currency || "IDR";
+  const extraCurrencies = Math.max(
+    (summary?.accounts_summary?.length ?? 0) - 1,
+    0
+  );
+  const balanceSubtitle =
+    extraCurrencies > 0
+      ? `${primaryCurrency} • +${extraCurrencies} mata uang lain`
+      : summary?.accounts?.length
+      ? `${summary.accounts.length} rekening`
+      : "Belum ada rekening";
+
+  const currentMonth = summary?.current_month ?? EMPTY_CURRENT_MONTH;
 
   const balanceCards: Array<{
     title: string;
     total: number;
     icon: React.ReactNode;
     variant: "primary" | "income" | "expense";
+    currency?: string;
+    subtitle?: string;
   }> = [
     {
       title: "Saldo Total",
-      total: userData.totalBalance,
+      total: totalBalance,
       icon: <Wallet className="h-5 w-5 opacity-75" />,
       variant: "primary",
+      currency: primaryCurrency,
+      subtitle: balanceSubtitle,
     },
     {
       title: "Pemasukan",
-      total: userData.totalIncome,
+      total: currentMonth.total_income,
       icon: <TrendingUp className="h-5 w-5 text-emerald-600" />,
       variant: "income",
+      currency: primaryCurrency,
     },
     {
       title: "Pengeluaran",
-      total: userData.totalExpense,
+      total: currentMonth.total_expense,
       icon: <TrendingDown className="h-5 w-5 text-red-600" />,
       variant: "expense",
+      currency: primaryCurrency,
     },
   ];
 
-  const recentTransactions: Array<{
-    id: number;
-    title: string;
-    amount: number;
-    type: "income" | "expense";
-    category: string;
-    icon: typeof TrendingUp;
-    color: string;
-    date: string;
-  }> = [
-    {
-      id: 1,
-      title: "Gaji Bulanan",
-      amount: 8000000,
-      type: "income",
-      category: "Salary",
-      icon: TrendingUp,
-      color: "text-emerald-600",
-      date: "2025-12-01",
-    },
-    {
-      id: 2,
-      title: "Kopi & Snack",
-      amount: -45000,
-      type: "expense",
-      category: "Food",
-      icon: Coffee,
-      color: "text-orange-600",
-      date: "2025-12-06",
-    },
-    {
-      id: 3,
-      title: "Belanja Bulanan",
-      amount: -850000,
-      type: "expense",
-      category: "Shopping",
-      icon: ShoppingBag,
-      color: "text-purple-600",
-      date: "2025-12-05",
-    },
-    {
-      id: 4,
-      title: "Listrik & Air",
-      amount: -320000,
-      type: "expense",
-      category: "Bills",
-      icon: Home,
-      color: "text-blue-600",
-      date: "2025-12-03",
-    },
-    {
-      id: 5,
-      title: "Bensin",
-      amount: -150000,
-      type: "expense",
-      category: "Transport",
-      icon: Car,
-      color: "text-red-600",
-      date: "2025-12-07",
-    },
-  ];
+  const monthlyData = useMemo(
+    () =>
+      (summary?.monthly_cashflow ?? []).map((item) => ({
+        month: item.label,
+        income: item.income,
+        expense: item.expense,
+      })),
+    [summary?.monthly_cashflow]
+  );
 
-  const categoryExpenses = [
-    { name: "Makanan", value: 450000, color: "#f97316" },
-    { name: "Belanja", value: 850000, color: "#a855f7" },
-    { name: "Tagihan", value: 320000, color: "#3b82f6" },
-    { name: "Transport", value: 280000, color: "#ef4444" },
-    { name: "Lainnya", value: 200000, color: "#6b7280" },
-  ];
+  const categoryExpenses = useMemo(() => {
+    const items = summary?.expense_by_category ?? [];
+    if (items.length <= 5) {
+      return items.map((item) => ({
+        name: item.name,
+        value: item.amount,
+        color: item.color || "#6b7280",
+      }));
+    }
 
-  const monthlyData = [
-    { month: "Jul", income: 7500000, expense: 4200000 },
-    { month: "Agu", income: 8200000, expense: 4500000 },
-    { month: "Sep", income: 7800000, expense: 3900000 },
-    { month: "Oct", income: 8500000, expense: 4800000 },
-    { month: "Nov", income: 8000000, expense: 4300000 },
-    { month: "Des", income: 8000000, expense: 1365000 },
-  ];
+    const topFive = items.slice(0, 5).map((item) => ({
+      name: item.name,
+      value: item.amount,
+      color: item.color || "#6b7280",
+    }));
+    const otherTotal = items
+      .slice(5)
+      .reduce((acc, item) => acc + item.amount, 0);
 
-  const goals = [
-    {
-      id: 1,
-      name: "Dana Darurat",
-      target: 30000000,
-      current: 12500000,
-      icon: Heart,
-      color: "bg-red-500",
-    },
-    {
-      id: 2,
-      name: "Liburan Bali",
-      target: 10000000,
-      current: 6800000,
-      icon: Pizza,
-      color: "bg-blue-500",
-    },
-    {
-      id: 3,
-      name: "Motor Baru",
-      target: 25000000,
-      current: 8200000,
-      icon: Car,
-      color: "bg-purple-500",
-    },
-  ];
+    if (otherTotal > 0) {
+      topFive.push({
+        name: "Lainnya",
+        value: otherTotal,
+        color: "#6b7280",
+      });
+    }
+    return topFive;
+  }, [summary?.expense_by_category]);
 
-  const budgets = [
-    {
-      category: "Makanan",
-      spent: 450000,
-      limit: 1000000,
-      color: "bg-orange-500",
-    },
-    {
-      category: "Transport",
-      spent: 280000,
-      limit: 500000,
-      color: "bg-red-500",
-    },
-    {
-      category: "Hiburan",
-      spent: 200000,
-      limit: 800000,
-      color: "bg-blue-500",
-    },
-  ];
+  const recentTransactions = summary?.recent_transactions ?? [];
+  const accounts = summary?.accounts ?? [];
+  const topCategory = summary?.expense_by_category?.[0];
 
   return (
     <>
       <AddTransaction
         open={isOpen("transaction")}
         onClose={() => closeModal("transaction")}
-        setForm={() => {}}
-        onSubmit={() => {}}
+        onSubmit={() => {
+          void fetchDashboardSummary();
+        }}
       />
+
+      {fetchError && !isLoading && (
+        <div className="mb-4 sm:mb-6 flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300 sm:flex-row sm:items-center sm:justify-between">
+          <p>{fetchError}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchDashboardSummary()}
+          >
+            Coba lagi
+          </Button>
+        </div>
+      )}
+
       <div className="mb-4 sm:mb-6 grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {balanceCards.map((card) => (
           <TitleCard
@@ -196,18 +187,39 @@ export default function DashboardPage() {
             title={card.title}
             icon={card.icon}
             variant={card.variant}
+            currency={card.currency}
+            subtitle={card.subtitle}
+            isLoading={isLoading}
           />
         ))}
       </div>
+
       <div className="mb-4 sm:mb-6 grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
-        <MonthlyFinanceChart data={monthlyData} height={240} />
-        <CategoryExpenseChart data={categoryExpenses} height={240} />
+        <MonthlyFinanceChart
+          data={monthlyData}
+          height={240}
+          isLoading={isLoading}
+        />
+        <CategoryExpenseChart
+          data={categoryExpenses}
+          height={240}
+          isLoading={isLoading}
+        />
       </div>
+
       <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-3">
-        <RecentTransactionsCard transactions={recentTransactions} />
+        <RecentTransactionsCard
+          transactions={recentTransactions}
+          isLoading={isLoading}
+        />
         <div className="space-y-4 sm:space-y-6 lg:col-span-1">
-          <GoalsCard goals={goals} />
-          <BudgetCard budgets={budgets} />
+          <AccountOverviewCard accounts={accounts} isLoading={isLoading} />
+          <CashflowSummaryCard
+            currentMonth={currentMonth}
+            topCategory={topCategory}
+            currency={primaryCurrency}
+            isLoading={isLoading}
+          />
         </div>
       </div>
     </>

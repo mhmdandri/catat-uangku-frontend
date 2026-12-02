@@ -52,22 +52,30 @@ const IncomeForm = ({
         ) : accountsError ? (
           renderFetchError(accountsError, fetchAccounts)
         ) : (
-          <Select
-            value={account}
-            onValueChange={(value) => handleInputChange("account", value)}
-            disabled={isAccountFieldDisabled}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Pilih akun" />
-            </SelectTrigger>
-            <SelectContent>
-              {accounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {account.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <>
+            <Select
+              value={account}
+              onValueChange={(value) => handleInputChange("account", value)}
+              disabled={isAccountFieldDisabled}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Pilih akun" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {accounts.length === 0 && (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                Belum ada rekening yang sesuai. Tambahkan rekening di menu
+                Rekening terlebih dahulu.
+              </p>
+            )}
+          </>
         )}
       </div>
       <div className="grid gap-2">

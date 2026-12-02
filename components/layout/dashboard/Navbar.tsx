@@ -139,12 +139,27 @@ export function Navbar({
 
   const initial = userData?.userProfile.firstName || userData?.data.name || "?";
 
-  const pageConfig: PageConfig = PAGE_CONFIG[pathname] ?? {
-    title: "Dashboard",
-    description: userData
-      ? `Selamat datang kembali, ${initial}!`
-      : "Kelola keuanganmu dengan lebih mudah",
-  };
+  const pageConfig: PageConfig =
+    PAGE_CONFIG[pathname] ??
+    (pathname.startsWith("/dashboard/groups/")
+      ? {
+          title: "Detail Grup",
+          description: "Kelola transaksi, rekening, dan anggota grup",
+          actions: [
+            {
+              id: "add-transaction",
+              label: "Tambah Transaksi",
+              icon: Plus,
+              variant: "primary",
+            },
+          ],
+        }
+      : {
+          title: "Dashboard",
+          description: userData
+            ? `Selamat datang kembali, ${initial}!`
+            : "Kelola keuanganmu dengan lebih mudah",
+        });
 
   const actions =
     pathname === "/dashboard/accounts" && pageConfig.actions
@@ -176,7 +191,7 @@ export function Navbar({
         toggleShowBalances();
         break;
       case "add-group":
-        console.log("TODO: buka modal buat grup");
+        openModal("group");
         break;
       case "edit-profile":
         console.log("TODO: trigger mode edit profil");

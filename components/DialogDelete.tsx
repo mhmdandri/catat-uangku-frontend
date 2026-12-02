@@ -15,6 +15,7 @@ import { LoaderIcon } from "lucide-react";
 interface ModalDeleteProps {
   title: string;
   description?: string;
+  confirmLabel?: string;
   open: boolean;
   onClose: () => void;
   onDelete: () => void;
@@ -23,6 +24,7 @@ interface ModalDeleteProps {
 const DialogDelete = ({
   description,
   title,
+  confirmLabel = "Hapus",
   open,
   onClose,
   onDelete,
@@ -57,7 +59,7 @@ const DialogDelete = ({
                 disabled={isLoading}
               >
                 {isLoading && <LoaderIcon className="h-4 w-4 animate-spin" />}
-                Hapus
+                {confirmLabel}
               </Button>
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -1,10 +1,7 @@
 import TransactionPage from "@/components/transactions/TransactionPage";
 import { serverGet } from "@/lib/api/server";
 import { AuthMeResponse } from "@/lib/types/auth";
-import type {
-  Transaction,
-  TransactionListResponse,
-} from "@/lib/types/transaction";
+import type { TransactionListResponse } from "@/lib/types/transaction";
 import React from "react";
 
 const getTrx = async () => {

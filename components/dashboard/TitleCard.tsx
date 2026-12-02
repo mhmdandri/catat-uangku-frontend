@@ -1,16 +1,26 @@
+import { formatMoney } from "@/lib/accountHelpers";
 import { cn } from "@/lib/utils";
 import React from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+
 interface TitleCardProps {
   total: number;
   title: string;
   icon: React.ReactNode;
   variant?: "primary" | "income" | "expense";
+  currency?: string;
+  subtitle?: string;
+  isLoading?: boolean;
 }
+
 const TitleCard = ({
   total,
   title,
   icon,
   variant = "primary",
+  currency = "IDR",
+  subtitle,
+  isLoading = false,
 }: TitleCardProps) => {
   const variantStyle = {
     primary: "bg-gradient-to-br from-emerald-600 to-emerald-700 text-white",
@@ -18,6 +28,11 @@ const TitleCard = ({
       "border border-border bg-card text-emerald-600 dark:text-emerald-400",
     expense: "border border-border bg-card text-red-600 dark:text-red-400",
   } as const;
+
+  const defaultSubtitle =
+    variant === "income" || variant === "expense" ? "Bulan ini" : undefined;
+  const resolvedSubtitle = subtitle ?? defaultSubtitle;
+
   return (
     <div className={`rounded-xl p-4 sm:p-6 shadow-sm ${variantStyle[variant]}`}>
       <div className="mb-2 flex items-center justify-between">
@@ -33,9 +48,29 @@ const TitleCard = ({
           {icon}
         </div>
       </div>
-      <p className="text-2xl sm:text-3xl">Rp {total.toLocaleString("id-ID")}</p>
-      {(variant === "income" || variant === "expense") && (
-        <p className="mt-1 text-xs text-gray-500">Bulan ini</p>
+
+      {isLoading ? (
+        <Skeleton
+          className={cn(
+            "h-8 w-40",
+            variant === "primary" ? "bg-white/25" : undefined
+          )}
+        />
+      ) : (
+        <p className="text-2xl sm:text-3xl font-semibold">
+          {formatMoney(total, currency)}
+        </p>
+      )}
+
+      {resolvedSubtitle && (
+        <p
+          className={cn(
+            "mt-1 text-xs",
+            variant === "primary" ? "text-white/80" : "text-muted-foreground"
+          )}
+        >
+          {resolvedSubtitle}
+        </p>
       )}
     </div>
   );

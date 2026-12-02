@@ -6,9 +6,11 @@ interface Goal {
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   color: string;
 }
+
 interface Props {
   goals: Goal[];
 }
+
 export function GoalsCard({ goals }: Props) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
@@ -18,7 +20,8 @@ export function GoalsCard({ goals }: Props) {
 
       <div className="space-y-4">
         {goals.slice(0, 2).map((goal) => {
-          const percentage = (goal.current / goal.target) * 100;
+          const percentage =
+            goal.target > 0 ? (goal.current / goal.target) * 100 : 0;
 
           return (
             <div key={goal.id}>
@@ -37,7 +40,7 @@ export function GoalsCard({ goals }: Props) {
               <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
                 <div
                   className={`h-full ${goal.color}`}
-                  style={{ width: `${percentage}%` }}
+                  style={{ width: `${Math.min(percentage, 100)}%` }}
                 />
               </div>
 

@@ -179,7 +179,12 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
       const matchesSearch =
         q.length === 0 ||
         (t.description?.toLowerCase().includes(q) ?? false) ||
-        t.category_id?.toLowerCase().includes(q);
+        (t.title?.toLowerCase().includes(q) ?? false) ||
+        (t.category?.name?.toLowerCase().includes(q) ?? false) ||
+        (t.transaction_lines?.some((line) =>
+          line.account_name?.toLowerCase().includes(q)
+        ) ??
+          false);
       return matchesType && matchesSearch;
     });
   }, [transactions, filterType, searchQuery]);

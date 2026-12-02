@@ -13,12 +13,13 @@ export function BudgetCard({ budgets }: Props) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
       <h3 className="mb-3 sm:mb-4 text-base sm:text-lg text-foreground">
-        Goals
+        Anggaran
       </h3>
 
       <div className="space-y-4">
         {budgets.map((budget, index) => {
-          const percentage = (budget.spent / budget.limit) * 100;
+          const percentage =
+            budget.limit > 0 ? (budget.spent / budget.limit) * 100 : 0;
 
           return (
             <div key={index}>

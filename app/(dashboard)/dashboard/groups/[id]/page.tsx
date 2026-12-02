@@ -1,7 +1,12 @@
-import React from "react";
+import GroupDetailView from "@/components/groups/GroupDetailView";
 
-const page = () => {
-  return <div></div>;
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
+const page = async ({ params }: PageProps) => {
+  const { id } = await params;
+  return <GroupDetailView groupId={id} />;
 };
 
 export default page;

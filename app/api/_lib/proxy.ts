@@ -1,16 +1,17 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
-import type { ResponseCookie } from "next/dist/compiled/@edge-runtime/cookies";
+import {
+  ACCESS_MAX_AGE,
+  BACKEND_BASE,
+  clearCookieOptions,
+  type CookieOptions,
+  tokenCookieOptions,
+} from "@/app/api/_lib/cookies";
 
-const BACKEND_BASE = process.env.NEXT_PUBLIC_API_URL!;
-const USE_SECURE = process.env.NEXT_PUBLIC_USE_SECURE_COOKIE === "true";
-const COOKIE_DOMAIN = process.env.NEXT_PUBLIC_COOKIE_DOMAIN || undefined;
-
-const ACCESS_MAX_AGE = 15 * 60;
 type CookieMutation = {
   name: string;
   value: string;
-  options: Omit<ResponseCookie, "name" | "value">;
+  options: CookieOptions;
 };
 
 type ProxyOptions = {
@@ -32,25 +33,10 @@ const getCookieFromHeader = (cookieHeader: string, name: string) => {
 const getCookieValue = (req: NextRequest, cookieHeader: string, name: string) =>
   req.cookies.get(name)?.value ?? getCookieFromHeader(cookieHeader, name);
 
-const baseCookieOptions: Omit<ResponseCookie, "name" | "value"> = {
-  httpOnly: true,
-  sameSite: USE_SECURE ? "none" : "lax",
-  secure: USE_SECURE,
-  path: "/",
-  ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {}),
-};
-
-const tokenCookie = (
-  maxAge: number
-): Omit<ResponseCookie, "name" | "value"> => ({
-  ...baseCookieOptions,
-  maxAge,
-});
-
 const clearTokenCookie = (name: string): CookieMutation => ({
   name,
   value: "",
-  options: { ...baseCookieOptions, maxAge: 0 },
+  options: clearCookieOptions(),
 });
 
 const getSetCookieHeaders = (headers: Headers) => {
@@ -106,7 +92,7 @@ async function refreshTokens(
     {
       name: "access_token",
       value: data.access_token,
-      options: tokenCookie(ACCESS_MAX_AGE),
+      options: tokenCookieOptions(ACCESS_MAX_AGE),
     },
   ];
 
