@@ -19,6 +19,7 @@ import { Transaction } from "@/lib/types/transaction";
 interface AccountCardProps {
   account: Account;
   transactions: Transaction[];
+  hasLoadedTransactions?: boolean;
   transactionsLoading?: boolean;
   transactionsError?: string | null;
   isSelected: boolean;
@@ -32,6 +33,7 @@ interface AccountCardProps {
 export const AccountCard: React.FC<AccountCardProps> = ({
   account,
   transactions,
+  hasLoadedTransactions = true,
   transactionsLoading,
   transactionsError,
   isSelected,
@@ -148,7 +150,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         <div className="flex items-center justify-between rounded-lg bg-gray-50 dark:bg-white/5 px-3 py-2">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <ArrowUpDown className="h-4 w-4" />
-            <span>{transactionCount} transaksi</span>
+            <span>
+              {hasLoadedTransactions || account.transaction_lines?.length
+                ? `${transactionCount} transaksi`
+                : "Klik untuk lihat transaksi"}
+            </span>
           </div>
           <span className="text-xs text-muted-foreground capitalize">
             {account.type}
