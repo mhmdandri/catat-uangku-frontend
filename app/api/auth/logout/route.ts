@@ -1,11 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import {
   BACKEND_BASE,
   clearCookieOptions,
 } from "@/app/api/_lib/cookies";
+import { validateCsrfOrigin } from "@/app/api/_lib/csrf";
 
-export async function POST() {
+export async function POST(req: NextRequest) {
+  const csrfError = validateCsrfOrigin(req);
+  if (csrfError) return csrfError;
+
   const cookieStore = await cookies();
   const rt = cookieStore.get("refresh_token")?.value;
 

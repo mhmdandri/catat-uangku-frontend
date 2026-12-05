@@ -8,6 +8,14 @@ const APP_URL = (
   "http://localhost:3000"
 ).replace(/\/+$/, "");
 
+const APP_ORIGIN = (() => {
+  try {
+    return new URL(APP_URL).origin;
+  } catch {
+    return undefined;
+  }
+})();
+
 type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 export class ServerApiError extends Error {
@@ -60,6 +68,7 @@ async function doFetch(method: HttpMethod, path: string, body?: unknown) {
     method,
     headers: {
       "Content-Type": "application/json",
+      ...(APP_ORIGIN ? { Origin: APP_ORIGIN } : {}),
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

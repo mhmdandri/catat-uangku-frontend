@@ -7,6 +7,7 @@ import {
   type CookieOptions,
   tokenCookieOptions,
 } from "@/app/api/_lib/cookies";
+import { validateCsrfOrigin } from "@/app/api/_lib/csrf";
 
 type CookieMutation = {
   name: string;
@@ -100,6 +101,9 @@ async function refreshTokens(
 }
 
 export async function proxyJson(req: NextRequest, opts: ProxyOptions) {
+  const csrfError = validateCsrfOrigin(req);
+  if (csrfError) return csrfError;
+
   const {
     path,
     method = req.method as ProxyOptions["method"],

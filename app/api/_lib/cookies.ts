@@ -14,7 +14,7 @@ export type CookieOptions = Omit<ResponseCookie, "name" | "value">;
 
 export const baseCookieOptions: CookieOptions = {
   httpOnly: true,
-  sameSite: USE_SECURE ? "none" : "lax",
+  sameSite: "lax",
   secure: USE_SECURE,
   path: "/",
   ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {}),

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import {
   ACCESS_MAX_AGE,
@@ -6,8 +6,12 @@ import {
   clearCookieOptions,
   tokenCookieOptions,
 } from "@/app/api/_lib/cookies";
+import { validateCsrfOrigin } from "@/app/api/_lib/csrf";
 
-export async function POST() {
+export async function POST(req: NextRequest) {
+  const csrfError = validateCsrfOrigin(req);
+  if (csrfError) return csrfError;
+
   if (!BACKEND_BASE) {
     return NextResponse.json(
       { error: "BACKEND_BASE belum diset" },
