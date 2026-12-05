@@ -87,11 +87,10 @@ const AddTransaction = ({
     setCategoriesError(null);
     try {
       const res = await get<{ data: Category[] }>("/categories");
-      console.log(res.data);
       setCategories(res.data ?? []);
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.log("Error message: ", error.message);
+        console.error("[AddTransaction] Failed to fetch categories:", error.message);
       }
       setCategories([]);
       setCategoriesError("Gagal memuat kategori");
@@ -118,11 +117,10 @@ const AddTransaction = ({
       const res = await get<AccountListResponse>(
         `/accounts/user/${user.data.id}`
       );
-      console.log(res.data);
       setAccounts(res.data ?? []);
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.log("Error message: ", error.message);
+        console.error("[AddTransaction] Failed to fetch accounts:", error.message);
       }
       setAccounts([]);
       setAccountsError("Gagal memuat akun");
@@ -313,7 +311,10 @@ const AddTransaction = ({
     if (scope === "group") {
       payload.group_id = groupId;
     }
-    console.log("Submitting payload:", payload);
+    console.debug("[AddTransaction] Submitting transaction", {
+      type: transactionType,
+      scope: formData.scope,
+    });
     setIsSubmitting(true);
     try {
       await post<TransactionPayload>("/transactions", payload);
