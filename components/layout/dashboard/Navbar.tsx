@@ -106,7 +106,6 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
         label: "Buat Grup Baru",
         icon: Plus,
         variant: "primary",
-        mobileVisible: true,
       },
     ],
   },
@@ -196,7 +195,7 @@ export function Navbar({
                 label: showBalances ? "Sembunyikan Saldo" : "Tampilkan Saldo",
                 icon: showBalances ? EyeOff : Eye,
               }
-            : action
+            : action,
         )
       : pageConfig.actions;
 
@@ -205,7 +204,7 @@ export function Navbar({
     actions,
   };
   const hasMobileActions = Boolean(
-    config.actions?.some((action) => action.mobileVisible)
+    config.actions?.some((action) => action.mobileVisible),
   );
 
   const handleActionClick = (actionId: string) => {
@@ -282,7 +281,7 @@ export function Navbar({
                       action.mobileVisible
                         ? "inline-flex"
                         : "hidden lg:inline-flex"
-                    } items-center justify-center gap-1.5 rounded-lg transition ${
+                    } items-center justify-center gap-1.5 rounded-full transition ${
                       variantClass[action.variant ?? "primary"]
                     } h-10 w-10 p-0 md:w-auto md:px-3.5 md:py-2 lg:px-4`}
                   >
