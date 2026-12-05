@@ -36,46 +36,59 @@ export default function TransactionList({
   }, [filterType, transactions]);
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">Transaksi Grup</CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenDateFilter && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={onOpenDateFilter}
-                disabled={isLoading}
-                className="gap-1.5"
-              >
-                <Calendar className="h-4 w-4" />
-                Tanggal
-              </Button>
-            )}
-            {onOpenAddTransaction && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenAddTransaction}
-                className="gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Transaksi
-              </Button>
+    <Card className="gap-4 py-4 shadow-sm sm:gap-5 sm:py-6">
+      <CardHeader className="flex flex-col gap-3 px-4 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between gap-2 sm:justify-start">
+            <CardTitle className="text-base sm:text-lg">
+              Transaksi Grup
+            </CardTitle>
+            {!isLoading && (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                {filtered.length}
+              </span>
             )}
           </div>
+
+          {(onOpenDateFilter || onOpenAddTransaction) && (
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              {onOpenDateFilter && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onOpenDateFilter}
+                  disabled={isLoading}
+                  className="flex-1 justify-center gap-1.5 sm:flex-initial"
+                >
+                  <Calendar className="h-4 w-4" />
+                  Tanggal
+                </Button>
+              )}
+              {onOpenAddTransaction && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onOpenAddTransaction}
+                  className="flex-1 justify-center gap-1.5 sm:flex-initial"
+                >
+                  <Plus className="h-4 w-4" />
+                  Transaksi
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1 sm:inline-flex sm:w-fit">
           {(["all", "income", "expense"] as const).map((type) => (
             <Button
               key={type}
               type="button"
               size="sm"
-              variant={filterType === type ? "default" : "outline"}
+              variant={filterType === type ? "default" : "ghost"}
               onClick={() => setFilterType(type)}
+              className="h-8 whitespace-nowrap px-1.5 text-[11px] font-medium sm:px-3 sm:text-xs"
             >
               {type === "all"
                 ? "Semua"
@@ -87,25 +100,28 @@ export default function TransactionList({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-2.5 px-4 sm:space-y-3 sm:px-6">
         {isLoading ? (
           Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-between gap-3 rounded-lg border p-3"
+              className="flex flex-col gap-2.5 rounded-xl border border-border/80 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-3.5"
             >
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-lg" />
-                <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-36" />
-                  <Skeleton className="h-3 w-48" />
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-3/5 max-w-44" />
+                  <Skeleton className="h-3 w-4/5 max-w-60" />
                 </div>
               </div>
-              <Skeleton className="h-4 w-24" />
+              <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
+                <Skeleton className="h-3 w-20 sm:hidden" />
+                <Skeleton className="h-4 w-24 shrink-0" />
+              </div>
             </div>
           ))
         ) : filtered.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
             Belum ada transaksi pada periode ini
           </div>
         ) : (
@@ -114,75 +130,90 @@ export default function TransactionList({
               memberNameByUserId[t.created_by_user_id] || "Anggota";
             const accountName = t.transaction_lines?.[0]?.account_name;
             const categoryName = t.category?.name || "Kategori";
-            const meta = [creatorName, t.date, categoryName, accountName]
+            const mobileMeta = [categoryName, accountName, creatorName]
+              .filter(Boolean)
+              .join(" • ");
+            const desktopMeta = [creatorName, t.date, categoryName, accountName]
               .filter(Boolean)
               .join(" • ");
 
             return (
               <div
                 key={t.id}
-                className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between hover:bg-muted/40 transition-colors"
+                className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-3.5"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
                   <CategoryIcon
                     iconName={t.category?.icon}
                     color={t.category?.color}
                     size={20}
                     showBackground
+                    className="shrink-0"
                   />
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="truncate text-sm font-medium text-foreground">
                       {t.title || t.description || "-"}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {meta}
+                    <p className="truncate text-xs text-muted-foreground sm:hidden">
+                      {mobileMeta}
+                    </p>
+                    <p className="hidden truncate text-xs text-muted-foreground sm:block">
+                      {desktopMeta}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
-                  <div
-                    className={`text-sm font-medium ${
-                      t.type === "income"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-red-600 dark:text-red-400"
-                    }`}
-                  >
-                    {t.type === "income" ? "+" : "-"} Rp{" "}
-                    {Math.abs(t.total_amount ?? 0).toLocaleString("id-ID")}
-                  </div>
+                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 sm:shrink-0 sm:justify-end sm:gap-3 sm:border-t-0 sm:pt-0">
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums sm:hidden">
+                    {t.date || "-"}
+                  </span>
 
-                  {(onEdit || onDelete) && (
-                    <div className="flex items-center gap-1">
-                      {onEdit && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          onClick={() => onEdit(t.id)}
-                          disabled={isActionDisabled}
-                          title="Edit transaksi"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {onDelete && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground hover:text-red-600"
-                          onClick={() => onDelete(t.id)}
-                          disabled={isActionDisabled}
-                          title="Hapus transaksi"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+                    <span
+                      className={`whitespace-nowrap text-sm font-semibold tabular-nums ${
+                        t.type === "income"
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-red-600 dark:text-red-400"
+                      }`}
+                    >
+                      {t.type === "income" ? "+" : "-"} Rp{" "}
+                      {Math.abs(t.total_amount ?? 0).toLocaleString("id-ID")}
+                    </span>
+
+                    {(onEdit || onDelete) && (
+                      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                        {onEdit && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
+                            onClick={() => onEdit(t.id)}
+                            disabled={isActionDisabled}
+                            title="Edit transaksi"
+                            aria-label="Edit transaksi"
+                          >
+                            <Edit className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          </Button>
+                        )}
+                        {onDelete && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-red-600 sm:h-8 sm:w-8"
+                            onClick={() => onDelete(t.id)}
+                            disabled={isActionDisabled}
+                            title="Hapus transaksi"
+                            aria-label="Hapus transaksi"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );

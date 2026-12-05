@@ -1,4 +1,5 @@
 import { Calendar, Edit, Trash2 } from "lucide-react";
+import TransactionMobileList from "./TransactionMobileList";
 import { Card } from "../ui/card";
 import {
   Table,
@@ -34,8 +35,16 @@ export default function TransactionTable({
 
   return (
     <>
-      <Card className="shadow-sm">
-        <div className="overflow-x-auto">
+      <Card className="gap-4 py-4 shadow-sm md:gap-6 md:py-6">
+        <TransactionMobileList
+          transactions={transactions ?? []}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          isLoading={isLoading}
+          isActionDisabled={isActionDisabled}
+        />
+
+        <div className="hidden overflow-x-auto md:block">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">

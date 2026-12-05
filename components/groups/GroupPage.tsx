@@ -225,13 +225,13 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       />
 
       <div className="bg-background text-foreground space-y-4 sm:space-y-6">
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex w-full items-center gap-2 sm:justify-end">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setOpenAcceptTokenModal(true)}
-            className="gap-1.5"
+            className="flex-1 justify-center gap-1.5 sm:flex-initial"
           >
             <Link2 className="h-4 w-4" />
             Gabung via Kode
@@ -240,7 +240,7 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
             type="button"
             size="sm"
             onClick={() => openModal("group")}
-            className="gap-1.5 lg:hidden"
+            className="flex-1 justify-center gap-1.5 sm:flex-initial lg:hidden"
           >
             <Plus className="h-4 w-4" />
             Buat Grup
@@ -254,18 +254,18 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
         />
 
         {pendingInvitations.length > 0 && (
-          <Card className="border-emerald-200/80 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/5 shadow-sm">
-            <CardHeader className="pb-3">
+          <Card className="gap-4 border-emerald-200/80 bg-emerald-50/40 py-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/5 sm:gap-5 sm:py-6">
+            <CardHeader className="px-4 pb-1 sm:px-6">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Mail className="h-4 w-4 text-emerald-600" />
                 Undangan Grup Masuk ({pendingInvitations.length})
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-2.5 px-4 sm:space-y-3 sm:px-6">
               {pendingInvitations.map((inv) => (
                 <div
                   key={inv.id}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between sm:p-3.5"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -281,14 +281,14 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
                       Diundang oleh {inv.inviter_name}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       disabled={isMutating}
                       onClick={() => void handleDeclineInvitation(inv.token)}
-                      className="gap-1"
+                      className="justify-center gap-1"
                     >
                       <X className="h-4 w-4" />
                       Tolak
@@ -303,7 +303,7 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
                           group_id: inv.group_id,
                         })
                       }
-                      className="gap-1"
+                      className="justify-center gap-1"
                     >
                       <Check className="h-4 w-4" />
                       Terima
