@@ -3,6 +3,7 @@ import { create } from "zustand";
 type ModalType =
   | "account"
   | "transaction"
+  | "transfer"
   | "group"
   | "deleteAccount"
   | "deleteTransaction"
@@ -28,6 +29,7 @@ export const useModalStore = create<ModalStore>((set, get) => ({
   modals: {
     account: false,
     transaction: false,
+    transfer: false,
     group: false,
     deleteAccount: false,
     deleteTransaction: false,
@@ -37,6 +39,7 @@ export const useModalStore = create<ModalStore>((set, get) => ({
   modalData: {
     account: {},
     transaction: {},
+    transfer: {},
     group: {},
     deleteAccount: {},
     deleteTransaction: {},

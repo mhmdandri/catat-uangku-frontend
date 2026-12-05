@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { TransferRequest, TransferResponse } from "@/lib/types/transfer";
 
 const APP_URL = (
   process.env.NEXT_PUBLIC_APP_URL ||
@@ -98,3 +99,6 @@ export const serverPost = <T, B = unknown>(path: string, body?: B) =>
 export const serverPut = <T, B = unknown>(path: string, body?: B) =>
   serverRequest<T>("PUT", path, body);
 export const serverDel = <T>(path: string) => serverRequest<T>("DELETE", path);
+export const serverTransfer = (data: TransferRequest) =>
+  serverPost<TransferResponse, TransferRequest>("/transactions/transfer", data);
+export const transfer = serverTransfer;

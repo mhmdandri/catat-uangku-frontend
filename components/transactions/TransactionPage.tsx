@@ -11,6 +11,8 @@ import {
 } from "@/lib/types/transaction";
 import AddTransaction from "./AddTransaction";
 import EditTransaction from "./EditTransaction";
+import TransferForm from "./TransferForm";
+import { ArrowRightLeft } from "lucide-react";
 import { useModalStore } from "@/store/useModalStore";
 import { useUser } from "../providers/UserProvider";
 import { del, get } from "@/lib/axios";
@@ -38,6 +40,12 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showModalDelete, setShowModalDelete] = useState(false);
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
+  const transferOpen = isTransferOpen || isOpen("transfer");
+  const handleCloseTransfer = useCallback(() => {
+    setIsTransferOpen(false);
+    closeModal("transfer");
+  }, [closeModal]);
   const [selectedTransactionId, setSelectedTransactionId] = useState<
     string | null
   >(null);
@@ -237,6 +245,11 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
         onClose={handleCloseEdit}
         onSubmit={handleRefresh}
       />
+      <TransferForm
+        isOpen={transferOpen}
+        onClose={handleCloseTransfer}
+        onSuccess={handleRefresh}
+      />
       <TransactionDateFilterDialog
         open={showFilterModal}
         onClose={() => setShowFilterModal(false)}
@@ -251,6 +264,18 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
       />
       <main className="flex-1 overflow-y-auto">
         <div className="space-y-6">
+          <div className="flex justify-end lg:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsTransferOpen(true)}
+              className="gap-2"
+              disabled={isPageLoading}
+            >
+              <ArrowRightLeft className="h-4 w-4" />
+              Transfer
+            </Button>
+          </div>
           <HeaderCards
             totalCount={totalCount}
             totalIncome={totalIncome}

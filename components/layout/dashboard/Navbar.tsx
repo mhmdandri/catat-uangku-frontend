@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, Bell, LucideIcon, Eye, EyeOff } from "lucide-react";
+import { ArrowRightLeft, Plus, Bell, LucideIcon, Eye, EyeOff } from "lucide-react";
 import { Skeleton } from "../../ui/skeleton";
 import { Button } from "../../ui/button";
 import { useToggleStore } from "@/store/useToggleStore";
@@ -48,6 +48,12 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
     title: "Transaksi",
     description: "Kelola dan pantau semua transaksi keuanganmu",
     actions: [
+      {
+        id: "transfer",
+        label: "Transfer",
+        icon: ArrowRightLeft,
+        variant: "outline",
+      },
       {
         id: "add-transaction",
         label: "Tambah Transaksi",
@@ -185,6 +191,9 @@ export function Navbar({
     switch (actionId) {
       case "add-transaction":
         openModal("transaction");
+        break;
+      case "transfer":
+        openModal("transfer");
         break;
       case "add-account":
         openModal("account");
