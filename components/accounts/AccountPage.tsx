@@ -142,19 +142,20 @@ const AccountPage: React.FC = () => {
     [transactionsByAccount, transactionsLoading]
   );
   useEffect(() => {
-    accounts.forEach((account) => {
-      if (
-        shouldFetchTransactions(
-          account.id,
-          transactionsByAccount,
-          transactionsLoading
-        )
-      ) {
-        void loadTransactionsForAccount(account.id);
-      }
-    });
+    if (!selectedAccountId) return;
+    if (!accounts.some((account) => account.id === selectedAccountId)) return;
+    if (
+      shouldFetchTransactions(
+        selectedAccountId,
+        transactionsByAccount,
+        transactionsLoading
+      )
+    ) {
+      void loadTransactionsForAccount(selectedAccountId);
+    }
   }, [
     accounts,
+    selectedAccountId,
     loadTransactionsForAccount,
     transactionsByAccount,
     transactionsLoading,
@@ -165,11 +166,8 @@ const AccountPage: React.FC = () => {
     (accountId: string) => {
       const nextSelected = selectedAccountId === accountId ? null : accountId;
       setSelectedAccountId(nextSelected);
-      if (nextSelected) {
-        void loadTransactionsForAccount(nextSelected);
-      }
     },
-    [loadTransactionsForAccount, selectedAccountId]
+    [selectedAccountId]
   );
   const handleAddAccount = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -231,6 +229,7 @@ const AccountPage: React.FC = () => {
         toastSuccess("Akun berhasil dihapus");
         setAccounts(refreshed.data ?? []);
         setSummaries(refreshed.summary ?? []);
+        setSelectedAccountId((prev) => (prev === accountId ? null : prev));
         setSelectedAccDeleteId(null);
         setShowModalDelete(false);
       } catch (error) {
@@ -357,6 +356,7 @@ const AccountPage: React.FC = () => {
               key={account.id}
               account={account}
               transactions={getAccountTransactions(account.id)}
+              hasLoadedTransactions={transactionsByAccount[account.id] !== undefined}
               transactionsLoading={!!transactionsLoading[account.id]}
               transactionsError={transactionsError[account.id]}
               isSelected={selectedAccountId === account.id}
