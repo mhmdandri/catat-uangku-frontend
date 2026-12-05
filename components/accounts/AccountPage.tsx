@@ -179,7 +179,10 @@ const AccountPage: React.FC = () => {
         toastError("Pengguna tidak ditemukan");
         return;
       }
-      console.log("Adding account with data:", formData);
+      console.debug("[AccountPage] Submitting account", {
+        name: formData.name,
+        type: formData.type,
+      });
       setIsAccountMutating(true);
       setFetchError(null);
       try {

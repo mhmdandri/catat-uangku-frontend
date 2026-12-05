@@ -101,7 +101,7 @@ const EditTransaction = ({
       setCategories(res.data ?? []);
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.log("Error message: ", error.message);
+        console.error("[EditTransaction] Failed to fetch categories:", error.message);
       }
       setCategories([]);
       setCategoriesError("Gagal memuat kategori");
@@ -131,7 +131,7 @@ const EditTransaction = ({
       setAccounts(res.data ?? []);
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.log("Error message: ", error.message);
+        console.error("[EditTransaction] Failed to fetch accounts:", error.message);
       }
       setAccounts([]);
       setAccountsError("Gagal memuat akun");
