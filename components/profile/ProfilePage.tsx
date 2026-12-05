@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import ProfileHeaderCard from "@/components/profile/ProfileHeaderCard";
 import ProfileTabs from "@/components/profile/ProfileTabs";
 import ProfileInfoTab from "@/components/profile/ProfileInfoTab";
@@ -18,6 +19,7 @@ import { Preferences, Profile, ProfileUpdatePayload } from "@/lib/types/profile"
 export type ActiveTab = "profile" | "security" | "preferences";
 const ProfilePage = () => {
   const { user, setUser, isLoading: isUserLoading } = useUser();
+  const searchParams = useSearchParams();
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -203,6 +205,13 @@ const ProfilePage = () => {
       }));
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (searchParams.get("edit") === "true") {
+      setActiveTab("profile");
+      setIsEditingProfile(true);
+    }
+  }, [searchParams]);
 
   const isPageLoading = isUserLoading;
   return (
