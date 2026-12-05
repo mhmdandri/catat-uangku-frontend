@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Plus, Bell, LucideIcon, Eye, EyeOff } from "lucide-react";
 import { Skeleton } from "../../ui/skeleton";
 import { Button } from "../../ui/button";
@@ -8,6 +8,7 @@ import { useToggleStore } from "@/store/useToggleStore";
 import { useModalStore } from "@/store/useModalStore";
 import { ProfileDropdown } from "@/components/profile/ProfileDropdown";
 import { AuthMeResponse } from "@/lib/types/auth";
+import { toastInfo } from "@/lib/toast";
 
 interface NavbarProps {
   userData: AuthMeResponse | null;
@@ -133,6 +134,7 @@ export function Navbar({
   const { openModal } = useModalStore();
   const { isActive, toggle } = useToggleStore();
   const pathname = usePathname();
+  const router = useRouter();
 
   const showBalances = isActive("balanceVisibility");
   const toggleShowBalances = () => toggle("balanceVisibility");
@@ -194,19 +196,19 @@ export function Navbar({
         openModal("group");
         break;
       case "edit-profile":
-        console.log("TODO: trigger mode edit profil");
+        router.push("/dashboard/profile?edit=true");
         break;
       case "profile-settings":
-        console.log("TODO: buka pengaturan profil");
+        router.push("/dashboard/profile");
         break;
       case "add-goal":
-        console.log("TODO: buka modal tambah goal");
+        toastInfo("Fitur Goals belum tersedia");
         break;
       case "mark-all-read":
-        console.log("TODO: tandai semua notifikasi sudah dibaca");
+        toastInfo("Fitur Notifikasi belum tersedia");
         break;
       default:
-        console.log("Action belum di-handle:", actionId);
+        toastInfo("Aksi belum tersedia");
     }
   };
 

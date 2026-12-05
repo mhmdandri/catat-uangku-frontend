@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, User2 } from "lucide-react";
+import { LogOut, Pencil, User2 } from "lucide-react";
 import { resolveAvatarUrl } from "@/lib/avatar";
 import {
   DropdownMenu,
@@ -105,6 +105,15 @@ export function ProfileDropdown({
           <Link href="/dashboard/profile" className="flex items-center gap-2">
             <User2 className="h-4 w-4" />
             <span>Profile</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild disabled={isLoggingOut}>
+          <Link
+            href="/dashboard/profile?edit=true"
+            className="flex items-center gap-2"
+          >
+            <Pencil className="h-4 w-4" />
+            <span>Edit Profil</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
