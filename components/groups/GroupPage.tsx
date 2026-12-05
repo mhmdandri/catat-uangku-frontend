@@ -3,7 +3,7 @@
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import axios from "axios";
-import { Check, Link2, Mail, Plus, X } from "lucide-react";
+import { Check, Mail, X } from "lucide-react";
 import type {
   Group,
   GroupDetailResponse,
@@ -64,7 +64,6 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
 
   const acceptTokenFromUrl = searchParams.get("accept_token") ?? "";
   const acceptGroupFromUrl = searchParams.get("group_id") ?? "";
-  const [openAcceptTokenModal, setOpenAcceptTokenModal] = useState(false);
 
   useEffect(() => {
     setGroupsState(data ?? []);
@@ -73,9 +72,9 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
 
   useEffect(() => {
     if (acceptTokenFromUrl) {
-      setOpenAcceptTokenModal(true);
+      openModal("joinGroup");
     }
-  }, [acceptTokenFromUrl]);
+  }, [acceptTokenFromUrl, openModal]);
 
   const fetchPendingInvitations = useCallback(async () => {
     try {
@@ -178,7 +177,7 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
     try {
       await post("/invitations/accept", payload);
       toastSuccess("Berhasil bergabung dengan grup");
-      setOpenAcceptTokenModal(false);
+      closeModal("joinGroup");
       if (acceptTokenFromUrl) {
         router.replace("/dashboard/groups");
       }
@@ -216,8 +215,11 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       />
 
       <AcceptTokenModal
-        open={openAcceptTokenModal}
-        onOpenChange={setOpenAcceptTokenModal}
+        open={isOpen("joinGroup")}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) openModal("joinGroup");
+          else closeModal("joinGroup");
+        }}
         initialToken={acceptTokenFromUrl}
         initialGroupId={acceptGroupFromUrl}
         onSubmit={handleAcceptInvitation}
@@ -225,28 +227,6 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       />
 
       <div className="bg-background text-foreground space-y-4 sm:space-y-6">
-        <div className="flex w-full items-center gap-2 sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setOpenAcceptTokenModal(true)}
-            className="flex-1 justify-center gap-1.5 sm:flex-initial"
-          >
-            <Link2 className="h-4 w-4" />
-            Gabung via Kode
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => openModal("group")}
-            className="flex-1 justify-center gap-1.5 sm:flex-initial lg:hidden"
-          >
-            <Plus className="h-4 w-4" />
-            Buat Grup
-          </Button>
-        </div>
-
         <GroupSummaryCards
           totalGroups={totalGroups}
           totalMembers={totalMembers}

@@ -1,17 +1,32 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Calendar, Edit, Plus, Trash2 } from "lucide-react";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Edit,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import CategoryIcon from "../ui/CategoryIcon";
 import { Skeleton } from "../ui/skeleton";
-import type { Transaction, TransactionType } from "@/lib/types/transaction";
+import type {
+  Transaction,
+  TransactionPagination,
+  TransactionType,
+} from "@/lib/types/transaction";
 
 type Props = {
   transactions: Transaction[];
   memberNameByUserId?: Record<string, string>;
   isLoading?: boolean;
   isActionDisabled?: boolean;
+  filterType?: "all" | TransactionType;
+  onFilterTypeChange?: (type: "all" | TransactionType) => void;
+  pagination?: TransactionPagination;
+  onPageChange?: (page: number) => void;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
   onOpenAddTransaction?: () => void;
@@ -23,17 +38,36 @@ export default function TransactionList({
   memberNameByUserId = {},
   isLoading = false,
   isActionDisabled = false,
+  filterType: filterTypeProp,
+  onFilterTypeChange,
+  pagination,
+  onPageChange,
   onEdit,
   onDelete,
   onOpenAddTransaction,
   onOpenDateFilter,
 }: Props) {
-  const [filterType, setFilterType] = useState<"all" | TransactionType>("all");
+  const [localFilterType, setLocalFilterType] = useState<
+    "all" | TransactionType
+  >("all");
+  const filterType = filterTypeProp ?? localFilterType;
+
+  const handleFilterClick = (type: "all" | TransactionType) => {
+    if (onFilterTypeChange) {
+      onFilterTypeChange(type);
+    } else {
+      setLocalFilterType(type);
+    }
+  };
 
   const filtered = useMemo(() => {
-    if (filterType === "all") return transactions;
+    if (onFilterTypeChange || filterType === "all") return transactions;
     return transactions.filter((t) => t.type === filterType);
-  }, [filterType, transactions]);
+  }, [filterType, onFilterTypeChange, transactions]);
+
+  const totalItems = pagination?.total_items ?? filtered.length;
+  const currentPage = pagination?.page ?? 1;
+  const totalPages = pagination?.total_pages ?? (totalItems > 0 ? 1 : 0);
 
   return (
     <Card className="gap-4 py-4 shadow-sm sm:gap-5 sm:py-6">
@@ -45,7 +79,7 @@ export default function TransactionList({
             </CardTitle>
             {!isLoading && (
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                {filtered.length}
+                {totalItems}
               </span>
             )}
           </div>
@@ -87,7 +121,7 @@ export default function TransactionList({
               type="button"
               size="sm"
               variant={filterType === type ? "default" : "ghost"}
-              onClick={() => setFilterType(type)}
+              onClick={() => handleFilterClick(type)}
               className="h-8 whitespace-nowrap px-1.5 text-[11px] font-medium sm:px-3 sm:text-xs"
             >
               {type === "all"
@@ -218,6 +252,41 @@ export default function TransactionList({
               </div>
             );
           })
+        )}
+
+        {!isLoading && totalPages > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Hal {currentPage} / {totalPages}
+              <span className="hidden sm:inline"> • {totalItems} transaksi</span>
+            </p>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-8 w-8"
+                onClick={() => onPageChange?.(currentPage - 1)}
+                disabled={isActionDisabled || currentPage <= 1}
+                aria-label="Halaman sebelumnya"
+                title="Halaman sebelumnya"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="h-8 w-8"
+                onClick={() => onPageChange?.(currentPage + 1)}
+                disabled={isActionDisabled || currentPage >= totalPages}
+                aria-label="Halaman berikutnya"
+                title="Halaman berikutnya"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>

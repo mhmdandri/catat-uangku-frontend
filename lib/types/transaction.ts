@@ -40,8 +40,15 @@ export type TransactionSummary = {
   totalIncome: number;
   totalExpense: number;
 };
+export type TransactionPagination = {
+  page: number;
+  limit: number;
+  total_items: number;
+  total_pages: number;
+};
 export type TransactionListResponse = {
   summary: TransactionSummary;
+  pagination?: TransactionPagination;
   data: Transaction[];
 };
 export type TransactionPayload = {

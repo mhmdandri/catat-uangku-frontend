@@ -1,4 +1,5 @@
 import GroupPage from "@/components/groups/GroupPage";
+import { GroupListSkeleton } from "@/components/groups/GroupSkeleton";
 import { serverGet } from "@/lib/api/server";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { GroupListResponse } from "@/lib/types/group";
@@ -15,7 +16,7 @@ const getGroups = async () => {
 const page = async () => {
   const { data: groups, summary } = await getGroups();
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<GroupListSkeleton />}>
       <GroupPage data={groups} summary={summary} />
     </Suspense>
   );

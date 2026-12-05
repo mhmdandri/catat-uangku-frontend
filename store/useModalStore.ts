@@ -5,6 +5,7 @@ type ModalType =
   | "transaction"
   | "transfer"
   | "group"
+  | "joinGroup"
   | "deleteAccount"
   | "deleteTransaction"
   | "editAccount"
@@ -31,6 +32,7 @@ export const useModalStore = create<ModalStore>((set, get) => ({
     transaction: false,
     transfer: false,
     group: false,
+    joinGroup: false,
     deleteAccount: false,
     deleteTransaction: false,
     editAccount: false,
@@ -41,6 +43,7 @@ export const useModalStore = create<ModalStore>((set, get) => ({
     transaction: {},
     transfer: {},
     group: {},
+    joinGroup: {},
     deleteAccount: {},
     deleteTransaction: {},
     editAccount: {},
