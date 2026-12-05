@@ -553,7 +553,7 @@ export default function GroupDetailView({ groupId }: Props) {
 
       <div className="space-y-4 sm:space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Link
               href="/dashboard/groups"
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground hover:text-foreground"
@@ -562,7 +562,7 @@ export default function GroupDetailView({ groupId }: Props) {
               Kembali ke Daftar Grup
             </Link>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
+              <h2 className="wrap-break-word text-xl sm:text-2xl font-semibold text-foreground">
                 {group.name}
               </h2>
               <Badge variant="outline">{group.type}</Badge>
@@ -731,7 +731,7 @@ export default function GroupDetailView({ groupId }: Props) {
 
         {/* Main Grid: Transactions + Members */}
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <TransactionList
               transactions={transactions}
               memberNameByUserId={memberNameByUserId}
@@ -749,7 +749,7 @@ export default function GroupDetailView({ groupId }: Props) {
             />
           </div>
 
-          <div className="lg:col-span-1">
+          <div className="min-w-0 lg:col-span-1">
             <MemberList
               members={members}
               currentUserId={user?.data?.id}
