@@ -12,7 +12,11 @@ export function proxy(request: NextRequest) {
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }
-  if (refreshToken && pathname.startsWith(LOGIN_ROUTE)) {
+  if (
+    refreshToken &&
+    pathname.startsWith(LOGIN_ROUTE) &&
+    !pathname.startsWith("/auth/reset-password")
+  ) {
     return NextResponse.redirect(new URL(DASHBOARD_ROUTE, request.url));
   }
   return NextResponse.next();
