@@ -3,7 +3,7 @@ import type { Transaction } from "./transaction";
 export interface TransferRequest {
   from_account_id: string;
   to_account_id: string;
-  category_id: string;
+  category_id?: string;
   title: string;
   total_amount: number;
   description?: string;

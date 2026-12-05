@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
@@ -17,8 +17,8 @@ import {
 import { Card, CardContent } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Skeleton } from "../ui/skeleton";
 import MemberList from "./MemberList";
+import { GroupDetailSkeleton } from "./GroupSkeleton";
 import TransactionList from "./TransactionList";
 import AddGroupModal from "./AddGroupModal";
 import AddMemberModal from "./AddMemberModal";
@@ -52,8 +52,12 @@ import type {
 import type {
   Transaction,
   TransactionListResponse,
+  TransactionPagination,
   TransactionSummary,
+  TransactionType,
 } from "@/lib/types/transaction";
+
+const GROUP_TX_PAGE_SIZE = 5;
 
 type Props = {
   groupId: string;
@@ -106,6 +110,34 @@ export default function GroupDetailView({ groupId }: Props) {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const [dateRange, setDateRange] = useState<DateRange>({});
+  const [txPage, setTxPage] = useState(1);
+  const [txFilterType, setTxFilterType] = useState<"all" | TransactionType>(
+    "all",
+  );
+  const [txPagination, setTxPagination] = useState<TransactionPagination>({
+    page: 1,
+    limit: GROUP_TX_PAGE_SIZE,
+    total_items: 0,
+    total_pages: 0,
+  });
+  const txQueryRef = useRef<{
+    dateRange: DateRange;
+    page: number;
+    filterType: "all" | TransactionType;
+  }>({
+    dateRange: {},
+    page: 1,
+    filterType: "all",
+  });
+
+  useEffect(() => {
+    txQueryRef.current = {
+      dateRange,
+      page: txPage,
+      filterType: txFilterType,
+    };
+  }, [dateRange, txFilterType, txPage]);
+
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -114,7 +146,7 @@ export default function GroupDetailView({ groupId }: Props) {
   const [openAddMember, setOpenAddMember] = useState(false);
   const [openAddAccount, setOpenAddAccount] = useState(false);
   const [accountForm, setAccountForm] = useState<AddAccountFormData>(
-    createInitialAccountForm()
+    createInitialAccountForm(),
   );
 
   const [selectedTransactionId, setSelectedTransactionId] = useState<
@@ -122,22 +154,31 @@ export default function GroupDetailView({ groupId }: Props) {
   >(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>(null);
 
-  const buildDateQuery = useCallback((range?: DateRange) => {
-    const params = new URLSearchParams();
-    if (range?.start) params.set("start_date", range.start);
-    if (range?.end) params.set("end_date", range.end);
-    const query = params.toString();
-    return query ? `?${query}` : "";
-  }, []);
+  const buildTxQuery = useCallback(
+    (
+      range: DateRange,
+      page: number,
+      filterType: "all" | TransactionType,
+    ) => {
+      const params = new URLSearchParams();
+      if (range?.start) params.set("start_date", range.start);
+      if (range?.end) params.set("end_date", range.end);
+      if (filterType !== "all") params.set("type", filterType);
+      params.set("page", String(page));
+      params.set("limit", String(GROUP_TX_PAGE_SIZE));
+      return `?${params.toString()}`;
+    },
+    [],
+  );
 
   const members = useMemo(
     () => (group?.members ?? []).filter((m) => m.is_active),
-    [group?.members]
+    [group?.members],
   );
 
   const myMember = useMemo(
     () => members.find((m) => m.user_id === user?.data?.id),
-    [members, user?.data?.id]
+    [members, user?.data?.id],
   );
   const myRole = myMember?.role;
   const isAdmin = myRole === "owner" || myRole === "admin";
@@ -151,67 +192,123 @@ export default function GroupDetailView({ groupId }: Props) {
     return map;
   }, [members]);
 
+  const applyPaginatedTxResponse = useCallback(
+    (res: TransactionListResponse, requestedPage: number) => {
+      const fallbackTotal = res.data?.length ?? 0;
+      const pagination: TransactionPagination = res.pagination ?? {
+        page: requestedPage,
+        limit: GROUP_TX_PAGE_SIZE,
+        total_items: fallbackTotal,
+        total_pages: fallbackTotal > 0 ? 1 : 0,
+      };
+      setTransactions(res.data ?? []);
+      setTxSummary(res.summary ?? null);
+      setTxPagination(pagination);
+      return pagination;
+    },
+    [],
+  );
+
+  const fetchGroupTransactionsPage = useCallback(
+    async (
+      targetRange: DateRange,
+      targetPage: number,
+      targetType: "all" | TransactionType,
+    ) => {
+      const initialRes = await get<TransactionListResponse>(
+        `/transactions/group/${groupId}${buildTxQuery(targetRange, targetPage, targetType)}`,
+      );
+      const pagination = applyPaginatedTxResponse(initialRes, targetPage);
+      if (pagination.total_pages > 0 && targetPage > pagination.total_pages) {
+        const clampedPage = pagination.total_pages;
+        setTxPage(clampedPage);
+        txQueryRef.current = {
+          dateRange: targetRange,
+          page: clampedPage,
+          filterType: targetType,
+        };
+        const clampedRes = await get<TransactionListResponse>(
+          `/transactions/group/${groupId}${buildTxQuery(targetRange, clampedPage, targetType)}`,
+        );
+        applyPaginatedTxResponse(clampedRes, clampedPage);
+      }
+    },
+    [applyPaginatedTxResponse, buildTxQuery, groupId],
+  );
+
   const fetchTransactions = useCallback(
-    async (range?: DateRange) => {
+    async (overrides?: {
+      range?: DateRange;
+      page?: number;
+      type?: "all" | TransactionType;
+    }) => {
+      const current = txQueryRef.current;
+      const targetRange = overrides?.range ?? current.dateRange;
+      const targetPage = overrides?.page ?? current.page;
+      const targetType = overrides?.type ?? current.filterType;
+
       setIsTxRefreshing(true);
       try {
-        const query = buildDateQuery(range ?? dateRange);
-        const res = await get<TransactionListResponse>(
-          `/transactions/group/${groupId}${query}`
-        );
-        setTransactions(res.data ?? []);
-        setTxSummary(res.summary ?? null);
+        await fetchGroupTransactionsPage(targetRange, targetPage, targetType);
       } catch (err) {
         toastError(extractApiError(err, "Gagal memuat transaksi grup"));
       } finally {
         setIsTxRefreshing(false);
       }
     },
-    [buildDateQuery, dateRange, groupId]
+    [fetchGroupTransactionsPage],
   );
 
-  const fetchGroupWorkspace = useCallback(async () => {
-    if (!user?.data?.id) return;
-    setFetchError(null);
-    try {
-      const [groupRes, txRes, accRes] = await Promise.all([
-        get<GroupDetailResponse>(`/groups/${groupId}`),
-        get<TransactionListResponse>(
-          `/transactions/group/${groupId}${buildDateQuery(dateRange)}`
-        ),
-        get<AccountListResponse>(`/accounts/user/${user.data.id}`),
-      ]);
+  const fetchGroupWorkspace = useCallback(
+    async (overrides?: {
+      range?: DateRange;
+      page?: number;
+      type?: "all" | TransactionType;
+    }) => {
+      if (!user?.data?.id) return;
+      const current = txQueryRef.current;
+      const targetRange = overrides?.range ?? current.dateRange;
+      const targetPage = overrides?.page ?? current.page;
+      const targetType = overrides?.type ?? current.filterType;
 
-      const loadedGroup = groupRes.data;
-      setGroup(loadedGroup);
-      setTransactions(txRes.data ?? []);
-      setTxSummary(txRes.summary ?? null);
-      setGroupAccounts(
-        (accRes.data ?? []).filter(
-          (acc) => acc.scope === "group" && acc.group_id === groupId
-        )
-      );
+      setFetchError(null);
+      try {
+        const [groupRes, , accRes] = await Promise.all([
+          get<GroupDetailResponse>(`/groups/${groupId}`),
+          fetchGroupTransactionsPage(targetRange, targetPage, targetType),
+          get<AccountListResponse>(`/accounts/user/${user.data.id}`),
+        ]);
 
-      const activeMembers = (loadedGroup.members ?? []).filter(
-        (m) => m.is_active
-      );
-      const role = activeMembers.find(
-        (m) => m.user_id === user.data.id
-      )?.role;
-      if (role === "owner" || role === "admin") {
-        const invRes = await get<{ data: GroupInvitation[] }>(
-          `/invitations/group/${groupId}`
-        ).catch(() => ({ data: [] }));
-        setPendingInvitations(invRes.data ?? []);
-      } else {
-        setPendingInvitations([]);
+        const loadedGroup = groupRes.data;
+        setGroup(loadedGroup);
+        setGroupAccounts(
+          (accRes.data ?? []).filter(
+            (acc) => acc.scope === "group" && acc.group_id === groupId,
+          ),
+        );
+
+        const activeMembers = (loadedGroup.members ?? []).filter(
+          (m) => m.is_active,
+        );
+        const role = activeMembers.find(
+          (m) => m.user_id === user.data.id,
+        )?.role;
+        if (role === "owner" || role === "admin") {
+          const invRes = await get<{ data: GroupInvitation[] }>(
+            `/invitations/group/${groupId}`,
+          ).catch(() => ({ data: [] }));
+          setPendingInvitations(invRes.data ?? []);
+        } else {
+          setPendingInvitations([]);
+        }
+      } catch (err) {
+        setFetchError(extractApiError(err, "Gagal memuat detail grup"));
+      } finally {
+        setIsInitialLoading(false);
       }
-    } catch (err) {
-      setFetchError(extractApiError(err, "Gagal memuat detail grup"));
-    } finally {
-      setIsInitialLoading(false);
-    }
-  }, [buildDateQuery, dateRange, groupId, user?.data?.id]);
+    },
+    [fetchGroupTransactionsPage, groupId, user?.data?.id],
+  );
 
   useEffect(() => {
     if (!isUserLoading && user?.data?.id) {
@@ -222,7 +319,7 @@ export default function GroupDetailView({ groupId }: Props) {
   const totalGroupBalance = useMemo(
     () =>
       groupAccounts.reduce((sum, acc) => sum + (Number(acc.balance) || 0), 0),
-    [groupAccounts]
+    [groupAccounts],
   );
 
   const derivedSummary = useMemo(() => {
@@ -235,13 +332,13 @@ export default function GroupDetailView({ groupId }: Props) {
         acc.totalCount += 1;
         return acc;
       },
-      { totalCount: 0, totalIncome: 0, totalExpense: 0 }
+      { totalCount: 0, totalIncome: 0, totalExpense: 0 },
     );
   }, [transactions, txSummary]);
 
   const selectedTransaction = useMemo(
     () => transactions.find((t) => t.id === selectedTransactionId) ?? null,
-    [selectedTransactionId, transactions]
+    [selectedTransactionId, transactions],
   );
 
   const isDateRangeInvalid =
@@ -261,16 +358,56 @@ export default function GroupDetailView({ groupId }: Props) {
       end: filterEndDate || undefined,
     };
     setDateRange(nextRange);
+    setTxPage(1);
+    txQueryRef.current = {
+      dateRange: nextRange,
+      page: 1,
+      filterType: txFilterType,
+    };
     setShowFilterModal(false);
-    void fetchTransactions(nextRange);
+    void fetchTransactions({ range: nextRange, page: 1 });
   };
 
   const handleResetDateFilter = () => {
     setFilterStartDate("");
     setFilterEndDate("");
     setDateRange({});
+    setTxPage(1);
+    txQueryRef.current = {
+      dateRange: {},
+      page: 1,
+      filterType: txFilterType,
+    };
     setShowFilterModal(false);
-    void fetchTransactions({});
+    void fetchTransactions({ range: {}, page: 1 });
+  };
+
+  const handleFilterTypeChange = (nextType: "all" | TransactionType) => {
+    setTxFilterType(nextType);
+    setTxPage(1);
+    txQueryRef.current = {
+      dateRange,
+      page: 1,
+      filterType: nextType,
+    };
+    void fetchTransactions({ page: 1, type: nextType });
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    if (
+      nextPage < 1 ||
+      (txPagination.total_pages > 0 && nextPage > txPagination.total_pages) ||
+      nextPage === txPage
+    ) {
+      return;
+    }
+    setTxPage(nextPage);
+    txQueryRef.current = {
+      dateRange,
+      page: nextPage,
+      filterType: txFilterType,
+    };
+    void fetchTransactions({ page: nextPage });
   };
 
   const handleEditGroup = async (payload: GroupPayload) => {
@@ -278,7 +415,7 @@ export default function GroupDetailView({ groupId }: Props) {
     try {
       const res = await put<GroupDetailResponse, GroupPayload>(
         `/groups/${groupId}`,
-        payload
+        payload,
       );
       setGroup(res.data);
       setOpenEditGroup(false);
@@ -321,7 +458,7 @@ export default function GroupDetailView({ groupId }: Props) {
     try {
       await del(`/invitations/${invitationId}`);
       setPendingInvitations((prev) =>
-        prev.filter((inv) => inv.id !== invitationId)
+        prev.filter((inv) => inv.id !== invitationId),
       );
       toastSuccess("Undangan berhasil dibatalkan");
     } catch (err) {
@@ -332,7 +469,7 @@ export default function GroupDetailView({ groupId }: Props) {
   };
 
   const handleCreateGroupAccount = async (
-    e: React.FormEvent<HTMLFormElement>
+    e: React.FormEvent<HTMLFormElement>,
   ) => {
     e.preventDefault();
     setIsMutating(true);
@@ -441,20 +578,7 @@ export default function GroupDetailView({ groupId }: Props) {
   }, [confirmDialog]);
 
   if (isInitialLoading || isUserLoading) {
-    return (
-      <div className="space-y-4 sm:space-y-6">
-        <Skeleton className="h-10 w-64" />
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
-        </div>
-        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-          <Skeleton className="h-80 rounded-xl lg:col-span-2" />
-          <Skeleton className="h-80 rounded-xl" />
-        </div>
-      </div>
-    );
+    return <GroupDetailSkeleton />;
   }
 
   if (fetchError || !group) {
@@ -488,7 +612,15 @@ export default function GroupDetailView({ groupId }: Props) {
       <AddTransaction
         open={isOpen("transaction")}
         onClose={() => closeModal("transaction")}
-        onSubmit={() => void fetchGroupWorkspace()}
+        onSubmit={() => {
+          setTxPage(1);
+          txQueryRef.current = {
+            dateRange,
+            page: 1,
+            filterType: txFilterType,
+          };
+          void fetchGroupWorkspace({ page: 1 });
+        }}
         scope="group"
         groupId={groupId}
       />
@@ -554,13 +686,13 @@ export default function GroupDetailView({ groupId }: Props) {
       <div className="space-y-4 sm:space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 space-y-1">
-            <Link
+            {/* <Link
               href="/dashboard/groups"
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
               Kembali ke Daftar Grup
-            </Link>
+            </Link> */}
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="wrap-break-word text-xl sm:text-2xl font-semibold text-foreground">
                 {group.name}
@@ -706,7 +838,9 @@ export default function GroupDetailView({ groupId }: Props) {
                       className="flex items-center justify-between gap-3 rounded-lg border border-border/80 p-3"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <div className={`shrink-0 rounded-lg p-2 ${style.color}`}>
+                        <div
+                          className={`shrink-0 rounded-lg p-2 ${style.color}`}
+                        >
                           <Icon className="h-4 w-4 text-white" />
                         </div>
                         <div className="min-w-0">
@@ -737,12 +871,19 @@ export default function GroupDetailView({ groupId }: Props) {
               memberNameByUserId={memberNameByUserId}
               isLoading={isTxRefreshing}
               isActionDisabled={isMutating || isTxRefreshing}
+              filterType={txFilterType}
+              onFilterTypeChange={handleFilterTypeChange}
+              pagination={txPagination}
+              onPageChange={handlePageChange}
               onEdit={(id) => {
                 setSelectedTransactionId(id);
                 openModal("editTransaction");
               }}
               onDelete={(id) =>
-                setConfirmDialog({ kind: "deleteTransaction", transactionId: id })
+                setConfirmDialog({
+                  kind: "deleteTransaction",
+                  transactionId: id,
+                })
               }
               onOpenAddTransaction={() => openModal("transaction")}
               onOpenDateFilter={handleOpenDateFilter}
@@ -759,9 +900,7 @@ export default function GroupDetailView({ groupId }: Props) {
               onRemoveMember={(member) =>
                 setConfirmDialog({ kind: "removeMember", member })
               }
-              onRevokeInvitation={(invId) =>
-                void handleRevokeInvitation(invId)
-              }
+              onRevokeInvitation={(invId) => void handleRevokeInvitation(invId)}
               isMutating={isMutating}
             />
           </div>

@@ -12,6 +12,7 @@ import type { Group, GroupListResponse } from "@/lib/types/group";
 import type { TransferRequest, TransferResponse } from "@/lib/types/transfer";
 import { useUser } from "../providers/UserProvider";
 import { Button } from "../ui/button";
+import CategoryIcon from "../ui/CategoryIcon";
 import {
   Dialog,
   DialogContent,
@@ -60,25 +61,33 @@ const toIsoDateTime = (dateInput: string): string => {
   return parsed.toISOString();
 };
 
-const isCategoryAllowedForTransfer = (
-  category: Category,
+const findDefaultTransferCategory = (
+  categories: Category[],
   userId: string | undefined,
   fromAccount?: Account,
   toAccount?: Account
-): boolean => {
-  if (!category.group_id && !category.owner_user_id) {
-    return true;
-  }
-  if (!category.group_id && category.owner_user_id) {
-    return !!userId && category.owner_user_id === userId;
-  }
-  if (category.group_id) {
-    return (
-      (!!fromAccount?.group_id && category.group_id === fromAccount.group_id) ||
-      (!!toAccount?.group_id && category.group_id === toAccount.group_id)
+): Category | undefined => {
+  const transferMatches = categories.filter(
+    (cat) => cat.name.trim().toLowerCase() === "transfer"
+  );
+  if (transferMatches.length === 0) return undefined;
+
+  const personalMatch = transferMatches.find(
+    (cat) => !cat.group_id && !!userId && cat.owner_user_id === userId
+  );
+  if (personalMatch) return personalMatch;
+
+  const allowedGroupIds = new Set(
+    [fromAccount?.group_id, toAccount?.group_id].filter(Boolean) as string[]
+  );
+  if (allowedGroupIds.size > 0) {
+    const groupMatch = transferMatches.find(
+      (cat) => !!cat.group_id && allowedGroupIds.has(cat.group_id)
     );
+    if (groupMatch) return groupMatch;
   }
-  return false;
+
+  return transferMatches.find((cat) => !cat.group_id && !cat.owner_user_id);
 };
 
 const mapTransferErrorMessage = (rawMessage: string): string => {
@@ -120,7 +129,6 @@ const TransferForm: React.FC<TransferFormProps> = ({
     defaultFromAccountId ?? ""
   );
   const [toAccountId, setToAccountId] = useState(defaultToAccountId ?? "");
-  const [categoryId, setCategoryId] = useState("");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -129,7 +137,6 @@ const TransferForm: React.FC<TransferFormProps> = ({
   const resetForm = useCallback(() => {
     setFromAccountId(defaultFromAccountId ?? "");
     setToAccountId(defaultToAccountId ?? "");
-    setCategoryId("");
     setTitle("");
     setAmount("");
     setDescription("");
@@ -149,7 +156,9 @@ const TransferForm: React.FC<TransferFormProps> = ({
     try {
       const [accRes, catRes, grpRes] = await Promise.all([
         get<AccountListResponse>(`/accounts/user/${user.data.id}`),
-        get<{ data: Category[] }>("/categories"),
+        get<{ data: Category[] }>("/categories").catch(() => ({
+          data: [] as Category[],
+        })),
         get<GroupListResponse>(`/groups/user/${user.data.id}`).catch(() => ({
           data: [] as Group[],
         })),
@@ -199,22 +208,16 @@ const TransferForm: React.FC<TransferFormProps> = ({
     [accounts, fromAccountId]
   );
 
-  const accessibleCategories = useMemo(
+  const defaultTransferCategory = useMemo(
     () =>
-      categories.filter((cat) =>
-        isCategoryAllowedForTransfer(cat, user?.data.id, fromAccount, toAccount)
+      findDefaultTransferCategory(
+        categories,
+        user?.data.id,
+        fromAccount,
+        toAccount
       ),
     [categories, fromAccount, toAccount, user?.data.id]
   );
-
-  useEffect(() => {
-    if (
-      categoryId &&
-      !accessibleCategories.some((cat) => cat.id === categoryId)
-    ) {
-      setCategoryId("");
-    }
-  }, [accessibleCategories, categoryId]);
 
   const formatAccountOptionLabel = useCallback(
     (acc: Account) => {
@@ -227,20 +230,6 @@ const TransferForm: React.FC<TransferFormProps> = ({
         acc.currency || "IDR"
       );
       return `${acc.name} (${scopeLabel}) — ${balanceFormatted}`;
-    },
-    [groupNameMap]
-  );
-
-  const formatCategoryOptionLabel = useCallback(
-    (cat: Category) => {
-      if (cat.group_id) {
-        const groupName = groupNameMap[cat.group_id] ?? "Grup";
-        return `${cat.name} (${groupName})`;
-      }
-      if (cat.owner_user_id) {
-        return `${cat.name} (Pribadi)`;
-      }
-      return `${cat.name} (Umum)`;
     },
     [groupNameMap]
   );
@@ -261,7 +250,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
     const trimmedTitle = title.trim();
     const numericAmount = Number(amount);
 
-    if (!fromAccountId || !toAccountId || !categoryId || !trimmedTitle || !amount) {
+    if (!fromAccountId || !toAccountId || !trimmedTitle || !amount) {
       const msg = "Field wajib diisi";
       setSubmitError(msg);
       toastError(msg);
@@ -285,7 +274,9 @@ const TransferForm: React.FC<TransferFormProps> = ({
     const payload: TransferRequest = {
       from_account_id: fromAccountId,
       to_account_id: toAccountId,
-      category_id: categoryId,
+      ...(defaultTransferCategory
+        ? { category_id: defaultTransferCategory.id }
+        : {}),
       title: trimmedTitle,
       total_amount: numericAmount,
       ...(description.trim() ? { description: description.trim() } : {}),
@@ -421,27 +412,24 @@ const TransferForm: React.FC<TransferFormProps> = ({
                   </Select>
                 </div>
 
-                <div className="grid gap-2">
-                  <Label htmlFor="transfer-category">Kategori</Label>
-                  <Select
-                    value={categoryId}
-                    onValueChange={(value) => {
-                      setCategoryId(value);
-                      setSubmitError(null);
-                    }}
-                    disabled={isSubmitting || accessibleCategories.length === 0}
-                  >
-                    <SelectTrigger id="transfer-category" className="w-full">
-                      <SelectValue placeholder="Pilih kategori" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {accessibleCategories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>
-                          {formatCategoryOptionLabel(cat)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <CategoryIcon
+                      iconName={
+                        defaultTransferCategory?.icon ?? "ArrowRightLeft"
+                      }
+                      color={defaultTransferCategory?.color ?? "#10B981"}
+                      size={16}
+                      showBackground={false}
+                      className="shrink-0"
+                    />
+                    <span className="truncate text-sm font-medium text-foreground">
+                      Kategori: {defaultTransferCategory?.name ?? "Transfer"}
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    Otomatis
+                  </span>
                 </div>
 
                 <div className="grid gap-2">

@@ -1,7 +1,15 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRightLeft, Plus, Bell, LucideIcon, Eye, EyeOff } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Bell,
+  Eye,
+  EyeOff,
+  Link2,
+  LucideIcon,
+  Plus,
+} from "lucide-react";
 import { Skeleton } from "../../ui/skeleton";
 import { Button } from "../../ui/button";
 import { useToggleStore } from "@/store/useToggleStore";
@@ -24,6 +32,7 @@ type ActionConfig = {
   label: string;
   icon: LucideIcon;
   variant?: ActionVariant;
+  mobileVisible?: boolean;
 };
 
 type PageConfig = {
@@ -71,6 +80,7 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
         label: "Sembunyikan Saldo",
         icon: Eye,
         variant: "outline",
+        mobileVisible: true,
       },
       {
         id: "add-account",
@@ -85,10 +95,18 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
     description: "Kelola grup dan aktivitas keuangan bersama",
     actions: [
       {
+        id: "join-group",
+        label: "Gabung via Kode",
+        icon: Link2,
+        variant: "outline",
+        mobileVisible: true,
+      },
+      {
         id: "add-group",
         label: "Buat Grup Baru",
         icon: Plus,
         variant: "primary",
+        mobileVisible: true,
       },
     ],
   },
@@ -186,6 +204,9 @@ export function Navbar({
     ...pageConfig,
     actions,
   };
+  const hasMobileActions = Boolean(
+    config.actions?.some((action) => action.mobileVisible)
+  );
 
   const handleActionClick = (actionId: string) => {
     switch (actionId) {
@@ -203,6 +224,9 @@ export function Navbar({
         break;
       case "add-group":
         openModal("group");
+        break;
+      case "join-group":
+        openModal("joinGroup");
         break;
       case "edit-profile":
         router.push("/dashboard/profile?edit=true");
@@ -224,8 +248,8 @@ export function Navbar({
   return (
     <>
       <header className="border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
-        <div className="flex items-start sm:items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg sm:text-2xl text-foreground">
               {config.title}
             </h1>
@@ -241,36 +265,46 @@ export function Navbar({
               </p>
             ) : null}
           </div>
-          {config.actions && config.actions.length > 0 && (
-            <div className="hidden lg:flex shrink-0 items-center gap-2">
-              {config.actions.map((action) => (
-                <Button
-                  key={action.id}
-                  onClick={() => handleActionClick(action.id)}
-                  aria-label={action.label}
-                  title={action.label}
-                  className={`inline-flex items-center justify-center rounded-lg transition ${
-                    variantClass[action.variant ?? "primary"]
-                  } h-10 w-10 p-0 sm:h-auto sm:w-auto sm:p-0 sm:px-4 sm:py-2`}
-                >
-                  <action.icon className="h-5 w-5 sm:h-4 sm:w-4" />
-                  <span className="hidden sm:inline">{action.label}</span>
-                </Button>
-              ))}
-            </div>
-          )}
-          <div className="lg:hidden">
-            {isLoading || !userData ? (
-              <Skeleton className="h-10 w-10 rounded-full" />
-            ) : (
-              <ProfileDropdown
-                user={userData}
-                onLogout={onLogout}
-                align="end"
-                variant="icon"
-                isLoggingOut={isLoggingOut}
-              />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {config.actions && config.actions.length > 0 && (
+              <div
+                className={`${
+                  hasMobileActions ? "flex" : "hidden lg:flex"
+                } shrink-0 items-center gap-1.5 sm:gap-2`}
+              >
+                {config.actions.map((action) => (
+                  <Button
+                    key={action.id}
+                    onClick={() => handleActionClick(action.id)}
+                    aria-label={action.label}
+                    title={action.label}
+                    className={`${
+                      action.mobileVisible
+                        ? "inline-flex"
+                        : "hidden lg:inline-flex"
+                    } items-center justify-center gap-1.5 rounded-lg transition ${
+                      variantClass[action.variant ?? "primary"]
+                    } h-10 w-10 p-0 md:w-auto md:px-3.5 md:py-2 lg:px-4`}
+                  >
+                    <action.icon className="h-4 w-4 shrink-0" />
+                    <span className="hidden md:inline">{action.label}</span>
+                  </Button>
+                ))}
+              </div>
             )}
+            <div className="lg:hidden">
+              {isLoading || !userData ? (
+                <Skeleton className="h-10 w-10 rounded-full" />
+              ) : (
+                <ProfileDropdown
+                  user={userData}
+                  onLogout={onLogout}
+                  align="end"
+                  variant="icon"
+                  isLoggingOut={isLoggingOut}
+                />
+              )}
+            </div>
           </div>
         </div>
       </header>
