@@ -1,15 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import {
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Edit,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Calendar, Edit, Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
+import { CompactPagination } from "../ui/CompactPagination";
 import CategoryIcon from "../ui/CategoryIcon";
 import { Skeleton } from "../ui/skeleton";
 import type {
@@ -66,8 +60,6 @@ export default function TransactionList({
   }, [filterType, onFilterTypeChange, transactions]);
 
   const totalItems = pagination?.total_items ?? filtered.length;
-  const currentPage = pagination?.page ?? 1;
-  const totalPages = pagination?.total_pages ?? (totalItems > 0 ? 1 : 0);
 
   return (
     <Card className="gap-4 py-4 shadow-sm sm:gap-5 sm:py-6">
@@ -254,39 +246,13 @@ export default function TransactionList({
           })
         )}
 
-        {!isLoading && totalPages > 1 && (
-          <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-            <p className="text-xs text-muted-foreground tabular-nums">
-              Hal {currentPage} / {totalPages}
-              <span className="hidden sm:inline"> • {totalItems} transaksi</span>
-            </p>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                className="h-8 w-8"
-                onClick={() => onPageChange?.(currentPage - 1)}
-                disabled={isActionDisabled || currentPage <= 1}
-                aria-label="Halaman sebelumnya"
-                title="Halaman sebelumnya"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                className="h-8 w-8"
-                onClick={() => onPageChange?.(currentPage + 1)}
-                disabled={isActionDisabled || currentPage >= totalPages}
-                aria-label="Halaman berikutnya"
-                title="Halaman berikutnya"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+        {!isLoading && (
+          <CompactPagination
+            pagination={pagination}
+            itemLabel="transaksi"
+            isDisabled={isActionDisabled}
+            onPageChange={onPageChange}
+          />
         )}
       </CardContent>
     </Card>

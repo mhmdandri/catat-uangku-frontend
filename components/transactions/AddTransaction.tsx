@@ -11,6 +11,7 @@ import {
 } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { useDeviceStore } from "@/store/useDeviceStore";
+import { useModalStore } from "@/store/useModalStore";
 import { Label } from "../ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { LoaderIcon, TrendingDown, TrendingUp } from "lucide-react";
@@ -60,6 +61,9 @@ const AddTransaction = ({
   const [isAccountsLoading, setIsAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const { user, isLoading: isUserLoading } = useUser();
+  const transactionModalType = useModalStore(
+    (state) => state.modalData.transaction?.type
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [transactionType, setTransactionType] = useState<"expense" | "income">(
     "expense"
@@ -143,6 +147,16 @@ const AddTransaction = ({
     if (!open) return;
     setFormData((prev) => ({ ...prev, scope }));
   }, [open, scope]);
+
+  useEffect(() => {
+    if (!open) return;
+    const initialType =
+      transactionModalType === "income" || transactionModalType === "expense"
+        ? transactionModalType
+        : "expense";
+    setTransactionType(initialType);
+    setSelectedCategory(undefined);
+  }, [open, transactionModalType]);
 
   useEffect(() => {
     if (!open) {

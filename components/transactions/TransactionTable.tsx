@@ -13,11 +13,14 @@ import { Button } from "../ui/button";
 import CategoryIcon from "../ui/CategoryIcon";
 import { EmptyPage } from "../EmptyPage";
 import { useModalStore } from "@/store/useModalStore";
-import { Transaction } from "@/lib/types/transaction";
+import { Transaction, TransactionPagination } from "@/lib/types/transaction";
 import { Skeleton } from "../ui/skeleton";
+import { CompactPagination } from "../ui/CompactPagination";
 
 type Props = {
   transactions?: Transaction[];
+  pagination?: TransactionPagination;
+  onPageChange?: (page: number) => void;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
   isLoading?: boolean;
@@ -26,6 +29,8 @@ type Props = {
 
 export default function TransactionTable({
   transactions,
+  pagination,
+  onPageChange,
   onEdit,
   onDelete,
   isLoading = false,
@@ -63,7 +68,7 @@ export default function TransactionTable({
 
             <TableBody>
               {isLoading
-                ? Array.from({ length: 6 }).map((_, idx) => (
+                ? Array.from({ length: 5 }).map((_, idx) => (
                     <TableRow key={`skeleton-${idx}`}>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -185,6 +190,16 @@ export default function TransactionTable({
             title="Belum ada transaksi"
             description="Kamu belum ada transaksi. Mulai buat transaksi dengan tekan tombol di bawah atau kanan atas"
             onClick={() => openModal("transaction")}
+          />
+        )}
+
+        {!isLoading && (
+          <CompactPagination
+            pagination={pagination}
+            itemLabel="transaksi"
+            isDisabled={isActionDisabled || isLoading}
+            onPageChange={onPageChange}
+            className="px-3.5 sm:px-6"
           />
         )}
       </Card>

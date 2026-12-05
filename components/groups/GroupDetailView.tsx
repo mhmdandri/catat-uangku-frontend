@@ -24,6 +24,7 @@ import AddGroupModal from "./AddGroupModal";
 import AddMemberModal from "./AddMemberModal";
 import AddTransaction from "../transactions/AddTransaction";
 import EditTransaction from "../transactions/EditTransaction";
+import TransferForm from "../transactions/TransferForm";
 import TransactionDateFilterDialog from "../transactions/TransactionDateFilterDialog";
 import { AddAccountModal } from "../accounts/AddAccountModal";
 import DialogDelete from "../DialogDelete";
@@ -577,6 +578,16 @@ export default function GroupDetailView({ groupId }: Props) {
     }
   }, [confirmDialog]);
 
+  const refreshFromFirstPage = useCallback(() => {
+    setTxPage(1);
+    txQueryRef.current = {
+      dateRange,
+      page: 1,
+      filterType: txFilterType,
+    };
+    void fetchGroupWorkspace({ page: 1 });
+  }, [dateRange, fetchGroupWorkspace, txFilterType]);
+
   if (isInitialLoading || isUserLoading) {
     return <GroupDetailSkeleton />;
   }
@@ -612,17 +623,16 @@ export default function GroupDetailView({ groupId }: Props) {
       <AddTransaction
         open={isOpen("transaction")}
         onClose={() => closeModal("transaction")}
-        onSubmit={() => {
-          setTxPage(1);
-          txQueryRef.current = {
-            dateRange,
-            page: 1,
-            filterType: txFilterType,
-          };
-          void fetchGroupWorkspace({ page: 1 });
-        }}
+        onSubmit={refreshFromFirstPage}
         scope="group"
         groupId={groupId}
+      />
+
+      <TransferForm
+        isOpen={isOpen("transfer")}
+        onClose={() => closeModal("transfer")}
+        onSuccess={refreshFromFirstPage}
+        defaultFromAccountId={groupAccounts[0]?.id}
       />
 
       <EditTransaction

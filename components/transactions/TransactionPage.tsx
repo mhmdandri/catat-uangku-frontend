@@ -1,18 +1,18 @@
 "use client";
-import React, { useMemo, useState, useEffect, useCallback } from "react";
+import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import FilterCard from "@/components/transactions/FilterCard";
 import TransactionTable from "@/components/transactions/TransactionTable";
 import HeaderCards from "./HeaderCard";
 import {
   Transaction,
   TransactionListResponse,
+  TransactionPagination,
   TransactionSummary,
   TransactionType,
 } from "@/lib/types/transaction";
 import AddTransaction from "./AddTransaction";
 import EditTransaction from "./EditTransaction";
 import TransferForm from "./TransferForm";
-import { ArrowRightLeft } from "lucide-react";
 import { useModalStore } from "@/store/useModalStore";
 import { useUser } from "../providers/UserProvider";
 import { del, get } from "@/lib/axios";
@@ -23,9 +23,12 @@ import DialogDelete from "../DialogDelete";
 import { toastError, toastSuccess } from "@/lib/toast";
 import axios from "axios";
 
+const TRANSACTION_PAGE_SIZE = 5;
+
 interface TransactionPageProps {
   data: Transaction[];
   summary?: TransactionSummary;
+  pagination?: TransactionPagination;
 }
 
 type DateRange = {
@@ -33,25 +36,33 @@ type DateRange = {
   end?: string;
 };
 
-export default function TransactionPage({ data, summary }: TransactionPageProps) {
+export default function TransactionPage({
+  data,
+  summary,
+  pagination,
+}: TransactionPageProps) {
   const { isOpen, closeModal, openModal } = useModalStore();
   const { user, isLoading: isUserLoading } = useUser();
   const [filterType, setFilterType] = useState<"all" | TransactionType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showModalDelete, setShowModalDelete] = useState(false);
-  const [isTransferOpen, setIsTransferOpen] = useState(false);
-  const transferOpen = isTransferOpen || isOpen("transfer");
-  const handleCloseTransfer = useCallback(() => {
-    setIsTransferOpen(false);
-    closeModal("transfer");
-  }, [closeModal]);
   const [selectedTransactionId, setSelectedTransactionId] = useState<
     string | null
   >(null);
   const [transactions, setTransactions] = useState<Transaction[]>(data);
   const [summaryState, setSummaryState] = useState<TransactionSummary | null>(
     summary ?? null
+  );
+  const [txPage, setTxPage] = useState(pagination?.page ?? 1);
+  const [paginationState, setPaginationState] = useState<TransactionPagination>(
+    () =>
+      pagination ?? {
+        page: 1,
+        limit: TRANSACTION_PAGE_SIZE,
+        total_items: data.length,
+        total_pages: data.length > 0 ? 1 : 0,
+      }
   );
   const [dateRange, setDateRange] = useState<DateRange>({});
   const [filterStartDate, setFilterStartDate] = useState("");
@@ -60,73 +71,251 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
     useState(false);
   const [isTransactionMutating, setIsTransactionMutating] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
+  const hasMountedSearchRef = useRef(false);
+  const txQueryRef = useRef<{
+    dateRange: DateRange;
+    page: number;
+    filterType: "all" | TransactionType;
+    searchQuery: string;
+  }>({
+    dateRange: {},
+    page: pagination?.page ?? 1,
+    filterType: "all",
+    searchQuery: "",
+  });
+
   useEffect(() => {
     setTransactions(data);
     setSummaryState(summary ?? null);
-  }, [data, summary]);
-  const buildDateQuery = useCallback((range?: DateRange) => {
-    const params = new URLSearchParams();
-    if (range?.start) params.set("start_date", range.start);
-    if (range?.end) params.set("end_date", range.end);
-    const query = params.toString();
-    return query ? `?${query}` : "";
-  }, []);
+    const nextPagination: TransactionPagination = pagination ?? {
+      page: 1,
+      limit: TRANSACTION_PAGE_SIZE,
+      total_items: data.length,
+      total_pages: data.length > 0 ? 1 : 0,
+    };
+    setTxPage(nextPagination.page);
+    setPaginationState(nextPagination);
+  }, [data, pagination, summary]);
+
+  useEffect(() => {
+    txQueryRef.current = {
+      dateRange,
+      page: txPage,
+      filterType,
+      searchQuery,
+    };
+  }, [dateRange, filterType, searchQuery, txPage]);
+
+  const buildTxQuery = useCallback(
+    (
+      range: DateRange,
+      page: number,
+      type: "all" | TransactionType,
+      search: string
+    ) => {
+      const params = new URLSearchParams();
+      if (range?.start) params.set("start_date", range.start);
+      if (range?.end) params.set("end_date", range.end);
+      if (type !== "all") params.set("type", type);
+      const trimmedSearch = search.trim();
+      if (trimmedSearch) params.set("q", trimmedSearch);
+      params.set("page", String(page));
+      params.set("limit", String(TRANSACTION_PAGE_SIZE));
+      return `?${params.toString()}`;
+    },
+    []
+  );
+
+  const applyPaginatedResponse = useCallback(
+    (res: TransactionListResponse, requestedPage: number) => {
+      const fallbackTotal = res.data?.length ?? 0;
+      const nextPagination: TransactionPagination = res.pagination ?? {
+        page: requestedPage,
+        limit: TRANSACTION_PAGE_SIZE,
+        total_items: fallbackTotal,
+        total_pages: fallbackTotal > 0 ? 1 : 0,
+      };
+      setTransactions(res.data ?? []);
+      setSummaryState(res.summary ?? null);
+      setPaginationState(nextPagination);
+      return nextPagination;
+    },
+    []
+  );
+
   const fetchTransactions = useCallback(
-    async (range?: DateRange) => {
-      if (isTransactionsRefreshing) return;
+    async (overrides?: {
+      range?: DateRange;
+      page?: number;
+      type?: "all" | TransactionType;
+      search?: string;
+    }) => {
       if (!user?.data.id) {
         if (!isUserLoading) {
           setFetchError("Pengguna tidak ditemukan");
         }
         return;
       }
+
+      const current = txQueryRef.current;
+      const targetRange = overrides?.range ?? current.dateRange;
+      const targetPage = overrides?.page ?? current.page;
+      const targetType = overrides?.type ?? current.filterType;
+      const targetSearch = overrides?.search ?? current.searchQuery;
+
+      const reqId = ++requestIdRef.current;
       setIsTransactionsRefreshing(true);
       setFetchError(null);
+
       try {
-        const query = buildDateQuery(range ?? dateRange);
+        const query = buildTxQuery(
+          targetRange,
+          targetPage,
+          targetType,
+          targetSearch
+        );
         const res = await get<TransactionListResponse>(
           `/transactions/user/${user.data.id}${query}`
         );
-        setTransactions(res.data ?? []);
-        setSummaryState(res.summary ?? null);
+        if (reqId !== requestIdRef.current) return;
+
+        const nextPagination = applyPaginatedResponse(res, targetPage);
+        if (
+          nextPagination.total_pages > 0 &&
+          targetPage > nextPagination.total_pages
+        ) {
+          const clampedPage = nextPagination.total_pages;
+          setTxPage(clampedPage);
+          txQueryRef.current = {
+            dateRange: targetRange,
+            page: clampedPage,
+            filterType: targetType,
+            searchQuery: targetSearch,
+          };
+          const clampedRes = await get<TransactionListResponse>(
+            `/transactions/user/${user.data.id}${buildTxQuery(
+              targetRange,
+              clampedPage,
+              targetType,
+              targetSearch
+            )}`
+          );
+          if (reqId !== requestIdRef.current) return;
+          applyPaginatedResponse(clampedRes, clampedPage);
+        }
       } catch {
-        setFetchError("Gagal memuat transaksi");
+        if (reqId === requestIdRef.current) {
+          setFetchError("Gagal memuat transaksi");
+        }
       } finally {
-        setIsTransactionsRefreshing(false);
+        if (reqId === requestIdRef.current) {
+          setIsTransactionsRefreshing(false);
+        }
       }
     },
-    [
-      buildDateQuery,
-      dateRange,
-      isTransactionsRefreshing,
-      isUserLoading,
-      user?.data.id,
-    ]
+    [applyPaginatedResponse, buildTxQuery, isUserLoading, user?.data.id]
   );
+
   const handleRefresh = useCallback(() => {
     void fetchTransactions();
   }, [fetchTransactions]);
+
+  const handleRefreshFromStart = useCallback(() => {
+    setTxPage(1);
+    txQueryRef.current = {
+      ...txQueryRef.current,
+      page: 1,
+    };
+    void fetchTransactions({ page: 1 });
+  }, [fetchTransactions]);
+
+  useEffect(() => {
+    if (!hasMountedSearchRef.current) {
+      hasMountedSearchRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      setTxPage(1);
+      txQueryRef.current = {
+        ...txQueryRef.current,
+        page: 1,
+        searchQuery,
+      };
+      void fetchTransactions({ page: 1, search: searchQuery });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [fetchTransactions, searchQuery]);
+
   const openFilterModal = useCallback(() => {
     setFilterStartDate(dateRange.start ?? "");
     setFilterEndDate(dateRange.end ?? "");
     setShowFilterModal(true);
   }, [dateRange.end, dateRange.start]);
+
   const handleApplyDateFilter = useCallback(() => {
     const nextRange: DateRange = {
       start: filterStartDate || undefined,
       end: filterEndDate || undefined,
     };
     setDateRange(nextRange);
+    setTxPage(1);
+    txQueryRef.current = {
+      ...txQueryRef.current,
+      dateRange: nextRange,
+      page: 1,
+    };
     setShowFilterModal(false);
-    void fetchTransactions(nextRange);
+    void fetchTransactions({ range: nextRange, page: 1 });
   }, [fetchTransactions, filterEndDate, filterStartDate]);
+
   const handleResetDateFilter = useCallback(() => {
     setFilterStartDate("");
     setFilterEndDate("");
     setDateRange({});
+    setTxPage(1);
+    txQueryRef.current = {
+      ...txQueryRef.current,
+      dateRange: {},
+      page: 1,
+    };
     setShowFilterModal(false);
-    void fetchTransactions({});
+    void fetchTransactions({ range: {}, page: 1 });
   }, [fetchTransactions]);
+
+  const handleFilterTypeChange = useCallback(
+    (nextType: "all" | TransactionType) => {
+      setFilterType(nextType);
+      setTxPage(1);
+      txQueryRef.current = {
+        ...txQueryRef.current,
+        filterType: nextType,
+        page: 1,
+      };
+      void fetchTransactions({ page: 1, type: nextType });
+    },
+    [fetchTransactions]
+  );
+
+  const handlePageChange = useCallback(
+    (nextPage: number) => {
+      if (
+        nextPage < 1 ||
+        (paginationState.total_pages > 0 &&
+          nextPage > paginationState.total_pages) ||
+        nextPage === txPage
+      ) {
+        return;
+      }
+      setTxPage(nextPage);
+      txQueryRef.current = {
+        ...txQueryRef.current,
+        page: nextPage,
+      };
+      void fetchTransactions({ page: nextPage });
+    },
+    [fetchTransactions, paginationState.total_pages, txPage]
+  );
   const isDateRangeInvalid =
     filterStartDate.length > 0 &&
     filterEndDate.length > 0 &&
@@ -163,11 +352,10 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
       void withTransactionMutation(async () => {
         try {
           await del(`/transactions/${id}`);
-          setTransactions((prev) => prev.filter((t) => t.id !== id));
-          setSummaryState(null);
           setShowModalDelete(false);
           setSelectedTransactionId(null);
           toastSuccess("Transaksi berhasil dihapus");
+          await fetchTransactions();
         } catch (error) {
           if (axios.isAxiosError(error)) {
             const message =
@@ -178,24 +366,8 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
         }
       });
     },
-    [withTransactionMutation]
+    [fetchTransactions, withTransactionMutation]
   );
-  const filteredTransactions = useMemo(() => {
-    return transactions.filter((t) => {
-      const matchesType = filterType === "all" || t.type === filterType;
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        q.length === 0 ||
-        (t.description?.toLowerCase().includes(q) ?? false) ||
-        (t.title?.toLowerCase().includes(q) ?? false) ||
-        (t.category?.name?.toLowerCase().includes(q) ?? false) ||
-        (t.transaction_lines?.some((line) =>
-          line.account_name?.toLowerCase().includes(q)
-        ) ??
-          false);
-      return matchesType && matchesSearch;
-    });
-  }, [transactions, filterType, searchQuery]);
   const selectedTransaction = useMemo(
     () => transactions.find((t) => t.id === selectedTransactionId) ?? null,
     [transactions, selectedTransactionId]
@@ -237,7 +409,7 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
         open={isOpen("transaction")}
         onClose={() => closeModal("transaction")}
         setForm={() => {}}
-        onSubmit={handleRefresh}
+        onSubmit={handleRefreshFromStart}
       />
       <EditTransaction
         open={isOpen("editTransaction")}
@@ -246,9 +418,9 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
         onSubmit={handleRefresh}
       />
       <TransferForm
-        isOpen={transferOpen}
-        onClose={handleCloseTransfer}
-        onSuccess={handleRefresh}
+        isOpen={isOpen("transfer")}
+        onClose={() => closeModal("transfer")}
+        onSuccess={handleRefreshFromStart}
       />
       <TransactionDateFilterDialog
         open={showFilterModal}
@@ -264,18 +436,6 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
       />
       <main className="flex-1 overflow-y-auto">
         <div className="space-y-6">
-          <div className="flex justify-end lg:hidden">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsTransferOpen(true)}
-              className="gap-2"
-              disabled={isPageLoading}
-            >
-              <ArrowRightLeft className="h-4 w-4" />
-              Transfer
-            </Button>
-          </div>
           <HeaderCards
             totalCount={totalCount}
             totalIncome={totalIncome}
@@ -285,7 +445,7 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
 
           <FilterCard
             filterType={filterType}
-            onChangeFilter={setFilterType}
+            onChangeFilter={handleFilterTypeChange}
             searchQuery={searchQuery}
             onChangeSearch={setSearchQuery}
             onOpenAdvancedFilter={openFilterModal}
@@ -310,10 +470,12 @@ export default function TransactionPage({ data, summary }: TransactionPageProps)
           )}
 
           <TransactionTable
-            transactions={filteredTransactions}
+            transactions={transactions}
+            pagination={paginationState}
+            onPageChange={handlePageChange}
             onEdit={handleEdit}
             onDelete={handleConfirmDelete}
-            isLoading={isListLoading}
+            isLoading={isListLoading || isTransactionsRefreshing}
             isActionDisabled={isTransactionsRefreshing || isTransactionMutating}
           />
         </div>
