@@ -120,15 +120,17 @@ const ProfilePage = () => {
         "/profile",
         payload
       );
-      if (user) {
-        setUser({
-          ...user,
-          userProfile: mapProfileToUserProfile(
-            updatedProfile.data,
-            user.data.name
-          ),
-        });
-      }
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              userProfile: mapProfileToUserProfile(
+                updatedProfile.data,
+                prev.data.name
+              ),
+            }
+          : prev
+      );
       setIsEditingProfile(false);
       toastSuccess("Profil berhasil diperbarui");
     } catch (error) {
@@ -168,12 +170,17 @@ const ProfilePage = () => {
           headers: { "Content-Type": "multipart/form-data" },
         }
       );
-      if (user) {
-        setUser({
-          ...user,
-          userProfile: mapProfileToUserProfile(res.data.data, user.data.name),
-        });
-      }
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              userProfile: mapProfileToUserProfile(
+                res.data.data,
+                prev.data.name
+              ),
+            }
+          : prev
+      );
       toastSuccess("Avatar berhasil diunggah");
     } catch (error) {
       if (axios.isAxiosError(error)) {

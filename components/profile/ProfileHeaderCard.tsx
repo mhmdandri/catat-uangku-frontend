@@ -1,8 +1,8 @@
 "use client";
-import { Calendar, Camera, Edit } from "lucide-react";
+import { Calendar, Camera, Edit, LoaderIcon } from "lucide-react";
 import type { AuthMeResponse } from "@/lib/types/auth";
-import { useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { useMemo, useRef } from "react";
+import { UserAvatar } from "../ui/UserAvatar";
 type Props = {
   userData: AuthMeResponse;
   isEditingProfile: boolean;
@@ -18,7 +18,6 @@ const ProfileHeaderCard: React.FC<Props> = ({
   isUploadingAvatar,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [avatarError, setAvatarError] = useState(false);
   const displayName = useMemo(() => {
     const first = userData.userProfile.firstName || userData.data.name;
     const last = userData.userProfile.lastName;
@@ -38,22 +37,6 @@ const ProfileHeaderCard: React.FC<Props> = ({
       e.target.value = "";
     }
   };
-  const avatar = userData.userProfile.avatarUrl;
-  const resolvedAvatar = useMemo(() => {
-    if (!avatar) return null;
-    if (avatar.startsWith("http://") || avatar.startsWith("https://")) {
-      return avatar;
-    }
-    const apiBase =
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
-    try {
-      const { origin } = new URL(apiBase);
-      return `${origin}${avatar}`;
-    } catch {
-      return avatar;
-    }
-  }, [avatar]);
-  const showAvatar = resolvedAvatar && !avatarError;
   const durationMember = userData.summary.durationMember;
   return (
     <div className="mb-6 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -62,22 +45,14 @@ const ProfileHeaderCard: React.FC<Props> = ({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end">
             <div className="relative -mt-16">
-              {showAvatar ? (
-                <Image
-                  src={resolvedAvatar}
-                  alt="Avatar"
-                  width={128}
-                  height={128}
-                  unoptimized
-                  priority
-                  className="h-24 w-24 sm:h-32 sm:w-32 rounded-full border-4 border-card object-cover"
-                  onError={() => setAvatarError(true)}
-                />
-              ) : (
-                <div className="flex h-24 w-24 sm:h-32 sm:w-32 items-center justify-center rounded-full border-4 border-card bg-emerald-600 text-4xl text-white">
-                  {displayInitial}
-                </div>
-              )}
+              <UserAvatar
+                src={userData.userProfile.avatarUrl}
+                initial={displayInitial}
+                size={128}
+                priority
+                className="h-24 w-24 sm:h-32 sm:w-32 rounded-full border-4 border-card object-cover"
+                fallbackClassName="flex h-24 w-24 sm:h-32 sm:w-32 items-center justify-center rounded-full border-4 border-card bg-emerald-600 text-4xl text-white"
+              />
               {onUploadAvatar && (
                 <>
                   <input
@@ -91,9 +66,14 @@ const ProfileHeaderCard: React.FC<Props> = ({
                     type="button"
                     onClick={handlePick}
                     disabled={isUploadingAvatar}
+                    aria-label="Ganti foto profil"
                     className="absolute bottom-0 right-0 rounded-full bg-card p-2 shadow-lg transition hover:bg-gray-50 dark:hover:bg-white/10 disabled:opacity-60"
                   >
-                    <Camera className="h-5 w-5 text-muted-foreground" />
+                    {isUploadingAvatar ? (
+                      <LoaderIcon className="h-5 w-5 animate-spin text-muted-foreground" />
+                    ) : (
+                      <Camera className="h-5 w-5 text-muted-foreground" />
+                    )}
                   </button>
                 </>
               )}

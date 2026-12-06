@@ -1,0 +1,73 @@
+import "server-only";
+import { NextRequest, NextResponse } from "next/server";
+import { BACKEND_BASE } from "@/app/api/_lib/cookies";
+
+function getBackendOrigin(): string | null {
+  if (!BACKEND_BASE) return null;
+  try {
+    return new URL(BACKEND_BASE).origin;
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> }
+) {
+  const backendOrigin = getBackendOrigin();
+  if (!backendOrigin) {
+    return NextResponse.json(
+      { error: "BACKEND_BASE belum diset" },
+      { status: 500 }
+    );
+  }
+
+  const { path } = await params;
+  if (
+    !Array.isArray(path) ||
+    path.length === 0 ||
+    path.some((segment) => !segment || segment === "." || segment === "..")
+  ) {
+    return NextResponse.json({ error: "Path tidak valid" }, { status: 400 });
+  }
+
+  const encodedPath = path.map((segment) => encodeURIComponent(segment)).join("/");
+
+  try {
+    const upstream = await fetch(`${backendOrigin}/uploads/${encodedPath}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    if (!upstream.ok) {
+      return new NextResponse(null, { status: upstream.status });
+    }
+
+    const headers = new Headers();
+    const contentType =
+      upstream.headers.get("content-type") || "application/octet-stream";
+    headers.set("Content-Type", contentType);
+
+    const contentLength = upstream.headers.get("content-length");
+    if (contentLength) {
+      headers.set("Content-Length", contentLength);
+    }
+
+    headers.set(
+      "Cache-Control",
+      upstream.headers.get("cache-control") ||
+        "public, max-age=31536000, immutable"
+    );
+
+    return new NextResponse(upstream.body, {
+      status: upstream.status,
+      headers,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "gagal menghubungi backend", detail: String(err) },
+      { status: 502 }
+    );
+  }
+}
