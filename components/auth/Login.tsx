@@ -1,6 +1,7 @@
 "use client";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { BProgress } from "@bprogress/core";
 import { post } from "@/lib/axios";
 import DialogRegister from "../DialogRegister";
 import DialogForgetPwd from "../DialogForgetPwd";
@@ -21,9 +22,22 @@ const Login = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const signParam = searchParams.get("sign");
+  const oauthError = searchParams.get("error");
   const [isLogin, setIsLogin] = useState(signParam !== "register");
+
+  useEffect(() => {
+    if (!oauthError) return;
+    toastError(oauthError);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("error");
+    const qs = params.toString();
+    router.replace(qs ? `/auth?${qs}` : "/auth", { scroll: false });
+  }, [oauthError, searchParams, router]);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const submittingRef = useRef(false);
+  const isBusy = isSubmitting || isRedirecting;
   const [open, setOpen] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [showForgetPassword, setShowForgetPassword] = useState(false);
@@ -35,6 +49,10 @@ const Login = () => {
     name: "",
     confirmPassword: "",
   });
+  useEffect(() => {
+    router.prefetch("/dashboard");
+  }, [router]);
+
   const setMode = useCallback(
     (mode: "login" | "register") => {
       setIsLogin(mode === "login");
@@ -46,9 +64,22 @@ const Login = () => {
   );
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
-    setIsSubmitting(true);
+    if (submittingRef.current || isBusy) return;
     setErrorMessage("");
+    if (!isLogin) {
+      if (formData.password !== formData.confirmPassword) {
+        setErrorMessage("Password dan konfirmasi password tidak sesuai");
+        return;
+      }
+      if (formData.password.length < 6) {
+        setErrorMessage("Password minimal 6 karakter");
+        return;
+      }
+    }
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    BProgress.start();
     try {
       if (isLogin) {
         const payload: LoginPayload = {
@@ -57,30 +88,28 @@ const Login = () => {
           remember_me: remember,
         };
         await post<{ ok: boolean }, LoginPayload>("/auth/login", payload);
+        setIsSubmitting(false);
+        setIsRedirecting(true);
         router.push("/dashboard");
         return;
       }
       const payload: RegisterPayload = { ...formData };
-      if (payload.password !== formData.confirmPassword) {
-        setErrorMessage("Password dan konfirmasi password tidak sesuai");
-        return;
-      }
-      if (payload.password.length < 6) {
-        setErrorMessage("Password minimal 6 karakter");
-        return;
-      }
       await post("/auth/register", payload);
       setRegisteredEmail(payload.email);
       setMode("login");
       setOpen(true);
+      BProgress.done();
+      submittingRef.current = false;
+      setIsSubmitting(false);
     } catch (err) {
+      BProgress.done();
+      submittingRef.current = false;
+      setIsSubmitting(false);
       if (axios.isAxiosError(err)) {
         toastError(err.response?.data?.error ?? "Login gagal");
       } else {
         toast.error("Terjadi kesalahan. Silakan coba lagi.");
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
   return (
@@ -109,7 +138,7 @@ const Login = () => {
                 setFormData={setFormData}
                 showPassword={showPassword}
                 setShowPassword={setShowPassword}
-                isLoading={isSubmitting}
+                isLoading={isBusy}
                 onSubmit={handleSubmit}
                 onForgotPassword={() => setShowForgetPassword(true)}
                 errorMessage={errorMessage}
@@ -117,7 +146,7 @@ const Login = () => {
                 setRemember={setRemember}
               />
               <SectionDivider />
-              <SocialLoginButtons remember={remember} />
+              <SocialLoginButtons remember={remember} disabled={isBusy} />
               <AuthToggle
                 isLogin={isLogin}
                 onToggle={() => setMode(isLogin ? "register" : "login")}

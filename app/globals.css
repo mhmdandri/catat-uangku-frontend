@@ -45,6 +45,8 @@
 
 :root {
   --radius: 0.65rem;
+  --bprogress-color: #059669;
+  --bprogress-height: 3px;
 
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
@@ -97,6 +99,7 @@
 }
 
 .dark {
+  --bprogress-color: #10b981;
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
 

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ACCESS_MAX_AGE,
   BACKEND_BASE,
+  extractRefreshTokenCookie,
   tokenCookieOptions,
 } from "@/app/api/_lib/cookies";
 import { validateCsrfOrigin } from "@/app/api/_lib/csrf";
@@ -44,27 +45,13 @@ export async function POST(req: NextRequest) {
     tokenCookieOptions(ACCESS_MAX_AGE)
   );
 
-  const setCookies =
-    (
-      res.headers as Headers & { getSetCookie?: () => string[] }
-    ).getSetCookie?.() ??
-    (res.headers.get("set-cookie")
-      ? [res.headers.get("set-cookie") as string]
-      : []);
-
-  const refreshSetCookie = setCookies.find((c) =>
-    c.toLowerCase().includes("refresh_token=")
-  );
-
-  if (refreshSetCookie) {
-    const valueMatch = refreshSetCookie.match(/refresh_token=([^;]+)/);
-    const maxAgeMatch = refreshSetCookie.match(/(?:^|;)\s*max-age=(\d+)/i);
-    const rt = valueMatch?.[1];
-    const maxAgeSeconds = maxAgeMatch ? Number(maxAgeMatch[1]) : 4 * 60 * 60;
-
-    if (rt) {
-      out.cookies.set("refresh_token", rt, tokenCookieOptions(maxAgeSeconds));
-    }
+  const refreshCookie = extractRefreshTokenCookie(res.headers);
+  if (refreshCookie) {
+    out.cookies.set(
+      "refresh_token",
+      refreshCookie.value,
+      tokenCookieOptions(refreshCookie.maxAge)
+    );
   }
 
   return out;

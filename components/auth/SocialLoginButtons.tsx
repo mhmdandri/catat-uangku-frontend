@@ -1,39 +1,61 @@
 import { get } from "@/lib/axios";
 import { toastError } from "@/lib/toast";
-import React, { useState } from "react";
+import { BProgress } from "@bprogress/core";
+import axios from "axios";
+import React, { useRef, useState } from "react";
 
 type SocialLoginButtonsProps = {
   remember?: boolean;
+  disabled?: boolean;
 };
 
 const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
   remember = false,
+  disabled = false,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const submittingRef = useRef(false);
+  const isBusy = disabled || isSubmitting || isRedirecting;
+
   const handleLoginGoogle = async () => {
-    if (isSubmitting) return;
+    if (submittingRef.current || isBusy) return;
+    submittingRef.current = true;
     setIsSubmitting(true);
+    BProgress.start();
     try {
       const qs = remember ? "?remember=true" : "";
       const res = await get<{ url: string }>(`/auth/google/login${qs}`);
       if (res.url) {
+        setIsSubmitting(false);
+        setIsRedirecting(true);
         window.location.href = res.url;
         return;
       }
+      BProgress.done();
+      submittingRef.current = false;
+      setIsSubmitting(false);
       toastError("URL login Google tidak tersedia");
     } catch (error) {
       console.error("Error during Google login:", error);
-      toastError("Gagal memulai login dengan Google");
-    } finally {
+      BProgress.done();
+      submittingRef.current = false;
       setIsSubmitting(false);
+      const message = axios.isAxiosError(error)
+        ? (error.response?.data as { error?: string })?.error ??
+          "Gagal memulai login dengan Google"
+        : "Gagal memulai login dengan Google";
+      toastError(message);
     }
   };
   return (
     <div className="space-y-3">
       <button
+        type="button"
         onClick={handleLoginGoogle}
-        disabled={isSubmitting}
-        className="flex w-full items-center justify-center gap-3 rounded-lg border-2 border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 py-3 transition hover:bg-gray-50 dark:hover:bg-zinc-900/70"
+        disabled={isBusy}
+        aria-busy={isBusy}
+        className="flex w-full items-center justify-center gap-3 rounded-lg border-2 border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 py-3 transition hover:bg-gray-50 dark:hover:bg-zinc-900/70 disabled:cursor-not-allowed disabled:opacity-70"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24">
           <path
@@ -54,7 +76,11 @@ const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
           />
         </svg>
         <span className="text-sm sm:text-base text-gray-700 dark:text-zinc-100 font-medium">
-          {isSubmitting ? "Menghubungkan..." : "Lanjutkan dengan Google"}
+          {isRedirecting
+            ? "Mengalihkan ke Google..."
+            : isSubmitting
+            ? "Menghubungkan..."
+            : "Lanjutkan dengan Google"}
         </span>
       </button>
     </div>
