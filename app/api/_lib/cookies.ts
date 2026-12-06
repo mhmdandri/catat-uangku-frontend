@@ -29,3 +29,25 @@ export const clearCookieOptions = (): CookieOptions => ({
   ...baseCookieOptions,
   maxAge: 0,
 });
+
+export function extractRefreshTokenCookie(
+  headers: Headers
+): { value: string; maxAge: number } | null {
+  const h = headers as Headers & { getSetCookie?: () => string[] };
+  const setCookies =
+    h.getSetCookie?.() ??
+    (headers.get("set-cookie") ? [headers.get("set-cookie") as string] : []);
+
+  const refreshSetCookie = setCookies.find((c) =>
+    c.toLowerCase().includes("refresh_token=")
+  );
+  if (!refreshSetCookie) return null;
+
+  const valueMatch = refreshSetCookie.match(/refresh_token=([^;]+)/);
+  const value = valueMatch?.[1];
+  if (!value) return null;
+
+  const maxAgeMatch = refreshSetCookie.match(/(?:^|;)\s*max-age=(\d+)/i);
+  const maxAge = maxAgeMatch ? Number(maxAgeMatch[1]) : 4 * 60 * 60;
+  return { value, maxAge };
+}

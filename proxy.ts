@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   const refreshToken = request.cookies.get("refresh_token")?.value;
+  const setupToken = request.cookies.get("oauth_setup_token")?.value;
   if (!refreshToken && pathname.startsWith(DASHBOARD_ROUTE)) {
     const loginUrl = new URL(LOGIN_ROUTE, request.url);
     loginUrl.searchParams.set("redirect", pathname);
@@ -21,7 +22,9 @@ export function proxy(request: NextRequest) {
   if (
     refreshToken &&
     pathname.startsWith(LOGIN_ROUTE) &&
-    !pathname.startsWith("/auth/reset-password")
+    !pathname.startsWith("/auth/reset-password") &&
+    !pathname.startsWith("/auth/callback") &&
+    !(pathname.startsWith("/auth/complete-profile") && Boolean(setupToken))
   ) {
     return NextResponse.redirect(new URL(DASHBOARD_ROUTE, request.url));
   }

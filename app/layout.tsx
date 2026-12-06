@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import "@bprogress/core/css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppToastContainer } from "@/components/AppToastContainer";
+import { ProgressBarProvider } from "@/components/ProgressBarProvider";
 import Loading from "@/app/loading";
 import { siteConfig } from "@/lib/site";
 const inter = Inter({
@@ -72,6 +74,7 @@ export default function RootLayout({
           enableSystem={true}
           disableTransitionOnChange={true}
         >
+          <ProgressBarProvider />
           <AppToastContainer />
           <Loading />
           {children}
