@@ -7,10 +7,12 @@ interface TitleCardProps {
   total: number;
   title: string;
   icon: React.ReactNode;
-  variant?: "primary" | "income" | "expense";
+  variant?: "primary" | "neutral" | "income" | "expense";
   currency?: string;
   subtitle?: string;
   isLoading?: boolean;
+  compactMobile?: boolean;
+  className?: string;
 }
 
 const TitleCard = ({
@@ -21,9 +23,12 @@ const TitleCard = ({
   currency = "IDR",
   subtitle,
   isLoading = false,
+  compactMobile = false,
+  className,
 }: TitleCardProps) => {
   const variantStyle = {
     primary: "bg-gradient-to-br from-emerald-600 to-emerald-700 text-white",
+    neutral: "border border-border bg-card text-foreground",
     income:
       "border border-border bg-card text-emerald-600 dark:text-emerald-400",
     expense: "border border-border bg-card text-red-600 dark:text-red-400",
@@ -34,17 +39,36 @@ const TitleCard = ({
   const resolvedSubtitle = subtitle ?? defaultSubtitle;
 
   return (
-    <div className={`rounded-xl p-4 sm:p-6 shadow-sm ${variantStyle[variant]}`}>
-      <div className="mb-2 flex items-center justify-between">
+    <div
+      className={cn(
+        "rounded-xl shadow-sm",
+        compactMobile ? "p-3.5 sm:p-6" : "p-4 sm:p-6",
+        variantStyle[variant],
+        className
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center justify-between gap-1.5",
+          compactMobile ? "mb-1.5 sm:mb-2" : "mb-2"
+        )}
+      >
         <span
           className={cn(
-            "text-xs sm:text-sm opacity-90",
+            "truncate text-xs sm:text-sm opacity-90",
             variant === "primary" ? "text-white" : "text-muted-foreground"
           )}
         >
           {title}
         </span>
-        <div className="shrink-0 [&_svg]:h-5 [&_svg]:w-5 sm:[&_svg]:h-5 sm:[&_svg]:w-5">
+        <div
+          className={cn(
+            "shrink-0",
+            compactMobile
+              ? "[&_svg]:h-4 [&_svg]:w-4 sm:[&_svg]:h-5 sm:[&_svg]:w-5"
+              : "[&_svg]:h-5 [&_svg]:w-5"
+          )}
+        >
           {icon}
         </div>
       </div>
@@ -52,12 +76,19 @@ const TitleCard = ({
       {isLoading ? (
         <Skeleton
           className={cn(
-            "h-8 w-40",
+            compactMobile ? "h-6 sm:h-8 w-full max-w-28 sm:max-w-40" : "h-8 w-40",
             variant === "primary" ? "bg-white/25" : undefined
           )}
         />
       ) : (
-        <p className="text-2xl sm:text-3xl font-semibold">
+        <p
+          className={cn(
+            "truncate font-semibold tabular-nums",
+            compactMobile
+              ? "text-base min-[390px]:text-lg sm:text-3xl"
+              : "text-2xl sm:text-3xl"
+          )}
+        >
           {formatMoney(total, currency)}
         </p>
       )}

@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import TitleCard from "@/components/dashboard/TitleCard";
 import { MonthlyFinanceChart } from "@/components/dashboard/MonthlyChart";
-import { CategoryExpenseChart } from "@/components/dashboard/CategoryChart";
+import {
+  CategoryExpenseChart,
+  toCategoryExpenseChartData,
+} from "@/components/dashboard/CategoryChart";
 import { RecentTransactionsCard } from "@/components/dashboard/RecentTrxCard";
 import { AccountOverviewCard } from "@/components/dashboard/AccountOverviewCard";
 import { CashflowSummaryCard } from "@/components/dashboard/CashflowSummaryCard";
@@ -122,34 +125,10 @@ export default function DashboardPage() {
     [summary?.monthly_cashflow]
   );
 
-  const categoryExpenses = useMemo(() => {
-    const items = summary?.expense_by_category ?? [];
-    if (items.length <= 5) {
-      return items.map((item) => ({
-        name: item.name,
-        value: item.amount,
-        color: item.color || "#6b7280",
-      }));
-    }
-
-    const topFive = items.slice(0, 5).map((item) => ({
-      name: item.name,
-      value: item.amount,
-      color: item.color || "#6b7280",
-    }));
-    const otherTotal = items
-      .slice(5)
-      .reduce((acc, item) => acc + item.amount, 0);
-
-    if (otherTotal > 0) {
-      topFive.push({
-        name: "Lainnya",
-        value: otherTotal,
-        color: "#6b7280",
-      });
-    }
-    return topFive;
-  }, [summary?.expense_by_category]);
+  const categoryExpenses = useMemo(
+    () => toCategoryExpenseChartData(summary?.expense_by_category),
+    [summary?.expense_by_category]
+  );
 
   const recentTransactions = summary?.recent_transactions ?? [];
   const accounts = summary?.accounts ?? [];

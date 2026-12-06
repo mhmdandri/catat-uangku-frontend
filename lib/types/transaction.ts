@@ -1,5 +1,6 @@
 import type { Scope } from "./account";
 import type { CategoryMini } from "./category";
+import type { CategoryExpensePoint } from "./dashboard";
 export type TransactionType = "income" | "expense";
 
 export type TransactionLine = {
@@ -39,6 +40,7 @@ export type TransactionSummary = {
   totalCount: number;
   totalIncome: number;
   totalExpense: number;
+  expense_by_category?: CategoryExpensePoint[];
 };
 export type TransactionPagination = {
   page: number;

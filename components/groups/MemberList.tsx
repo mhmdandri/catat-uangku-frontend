@@ -1,5 +1,5 @@
 "use client";
-import { Check, Copy, Mail, UserMinus, UserPlus, X } from "lucide-react";
+import { Check, Copy, LogOut, Mail, UserMinus, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -19,6 +19,7 @@ type Props = {
   onOpenInvite?: () => void;
   onRemoveMember?: (member: GroupMember) => void;
   onRevokeInvitation?: (invitationId: string) => void;
+  onLeaveGroup?: () => void;
   isMutating?: boolean;
 };
 
@@ -48,6 +49,7 @@ export default function MemberList({
   onOpenInvite,
   onRemoveMember,
   onRevokeInvitation,
+  onLeaveGroup,
   isMutating = false,
 }: Props) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -145,6 +147,21 @@ export default function MemberList({
               </div>
             );
           })}
+          {myRole && myRole !== "owner" && onLeaveGroup && (
+            <div className="border-t border-border/70 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isMutating}
+                onClick={onLeaveGroup}
+                className="w-full justify-center gap-1.5 text-red-600 hover:text-red-700"
+              >
+                <LogOut className="h-4 w-4" />
+                Keluar Grup
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
