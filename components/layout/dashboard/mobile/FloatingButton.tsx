@@ -90,7 +90,7 @@ export function FloatingButton() {
         />
       )}
 
-      <div className="fixed right-4 bottom-20 z-50 flex flex-col items-end gap-2.5">
+      <div className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2.5">
         {menuOpen && (
           <div
             className="flex flex-col items-end gap-2"

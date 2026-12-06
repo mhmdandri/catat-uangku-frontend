@@ -21,7 +21,7 @@ export function BottomTabs() {
   const pathname = usePathname();
   return (
     <nav
-      className="lg:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 dark:bg-zinc-950/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 dark:bg-zinc-950/95 backdrop-blur pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))]"
       aria-label="Bottom Navigation"
     >
       <div className="mx-auto grid max-w-md grid-cols-5">
@@ -35,7 +35,7 @@ export function BottomTabs() {
               key={tab.href}
               href={tab.href}
               className={clsx(
-                "flex flex-col items-center justify-center gap-1 py-2 text-xs transition",
+                "flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 text-xs transition",
                 isActive
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-gray-500 dark:text-zinc-400"

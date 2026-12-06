@@ -57,7 +57,7 @@ export function DashboardClient({ children }: { children: ReactNode }) {
 
   return (
     <UserProvider value={{ user, isLoading: isUserLoading, setUser }}>
-      <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <div className="flex h-dvh overflow-hidden bg-background text-foreground">
         <Sidebar
           userData={user}
           onLogout={handleLogout}
@@ -73,7 +73,7 @@ export function DashboardClient({ children }: { children: ReactNode }) {
             isLoggingOut={isLoggingOut}
           />
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-24 lg:pb-6">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6">
             {children}
           </div>
           <FloatingButton />
