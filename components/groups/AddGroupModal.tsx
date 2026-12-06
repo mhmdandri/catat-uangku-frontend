@@ -4,16 +4,8 @@ import { LoaderIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { GROUP_PRESET_TYPES } from "@/lib/groupHelpers";
 import type { GroupPayload } from "@/lib/types/group";
-
-const PRESET_TYPES = [
-  "Keluarga",
-  "Pasangan",
-  "Liburan",
-  "Kost / Rumah",
-  "Proyek",
-  "Lainnya",
-];
 
 type Props = {
   open: boolean;
@@ -73,7 +65,7 @@ function AddGroupForm({
           required
         />
         <div className="flex flex-wrap gap-1.5 pt-1">
-          {PRESET_TYPES.map((preset) => (
+          {GROUP_PRESET_TYPES.map((preset) => (
             <button
               key={preset}
               type="button"

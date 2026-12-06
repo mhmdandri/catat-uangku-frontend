@@ -6,17 +6,24 @@ import axios from "axios";
 import {
   ArrowLeft,
   CreditCard,
-  LogOut,
   Pencil,
-  Plus,
   Trash2,
   TrendingDown,
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import { Card, CardContent } from "../ui/card";
-import { Badge } from "../ui/badge";
+import {
+  CategoryExpenseChart,
+  summarizeExpenseCategoriesFromTransactions,
+  toCategoryExpenseChartData,
+} from "../dashboard/CategoryChart";
+import TitleCard from "../dashboard/TitleCard";
 import { Button } from "../ui/button";
+import {
+  FloatingActionMenu,
+  type FloatingActionMenuOption,
+} from "../ui/FloatingActionMenu";
+import { getTransactionFloatingOptions } from "@/lib/floatingMenuOptions";
 import MemberList from "./MemberList";
 import { GroupDetailSkeleton } from "./GroupSkeleton";
 import TransactionList from "./TransactionList";
@@ -30,6 +37,7 @@ import { AddAccountModal } from "../accounts/AddAccountModal";
 import DialogDelete from "../DialogDelete";
 import { useUser } from "../providers/UserProvider";
 import { useModalStore } from "@/store/useModalStore";
+import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
 import { del, get, post, put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
 import {
@@ -146,6 +154,7 @@ export default function GroupDetailView({ groupId }: Props) {
   const [openEditGroup, setOpenEditGroup] = useState(false);
   const [openAddMember, setOpenAddMember] = useState(false);
   const [openAddAccount, setOpenAddAccount] = useState(false);
+  const [openFloatingMenu, setOpenFloatingMenu] = useState(false);
   const [accountForm, setAccountForm] = useState<AddAccountFormData>(
     createInitialAccountForm(),
   );
@@ -184,6 +193,39 @@ export default function GroupDetailView({ groupId }: Props) {
   const myRole = myMember?.role;
   const isAdmin = myRole === "owner" || myRole === "admin";
   const isOwner = myRole === "owner";
+
+  const setGroupHeader = useGroupHeaderStore((state) => state.setGroupHeader);
+  const setGroupHeaderError = useGroupHeaderStore(
+    (state) => state.setGroupHeaderError,
+  );
+  const clearGroupHeader = useGroupHeaderStore(
+    (state) => state.clearGroupHeader,
+  );
+
+  useEffect(() => {
+    if (group) {
+      setGroupHeader({
+        groupId: group.id,
+        name: group.name,
+        type: group.type,
+        role: myRole,
+      });
+    } else if (!isInitialLoading && !isUserLoading && fetchError) {
+      setGroupHeaderError();
+    }
+  }, [
+    fetchError,
+    group,
+    isInitialLoading,
+    isUserLoading,
+    myRole,
+    setGroupHeader,
+    setGroupHeaderError,
+  ]);
+
+  useEffect(() => {
+    return () => clearGroupHeader();
+  }, [clearGroupHeader]);
 
   const memberNameByUserId = useMemo(() => {
     const map: Record<string, string> = {};
@@ -323,6 +365,8 @@ export default function GroupDetailView({ groupId }: Props) {
     [groupAccounts],
   );
 
+  const primaryCurrency = groupAccounts[0]?.currency || "IDR";
+
   const derivedSummary = useMemo(() => {
     if (txSummary) return txSummary;
     return transactions.reduce(
@@ -336,6 +380,13 @@ export default function GroupDetailView({ groupId }: Props) {
       { totalCount: 0, totalIncome: 0, totalExpense: 0 },
     );
   }, [transactions, txSummary]);
+
+  const categoryExpenses = useMemo(() => {
+    const points =
+      txSummary?.expense_by_category ??
+      summarizeExpenseCategoriesFromTransactions(transactions);
+    return toCategoryExpenseChartData(points);
+  }, [transactions, txSummary?.expense_by_category]);
 
   const selectedTransaction = useMemo(
     () => transactions.find((t) => t.id === selectedTransactionId) ?? null,
@@ -588,6 +639,47 @@ export default function GroupDetailView({ groupId }: Props) {
     void fetchGroupWorkspace({ page: 1 });
   }, [dateRange, fetchGroupWorkspace, txFilterType]);
 
+  const floatingMenuOptions = useMemo<FloatingActionMenuOption[]>(() => {
+    const groupOptions: FloatingActionMenuOption[] = [];
+
+    if (isOwner) {
+      groupOptions.push({
+        id: "delete-group",
+        label: "Hapus Grup",
+        icon: Trash2,
+        badgeClass: "bg-red-500/15 text-red-600 dark:text-red-400",
+        labelClass: "text-red-600 dark:text-red-400",
+        onSelect: () => setConfirmDialog({ kind: "deleteGroup" }),
+      });
+    }
+
+    if (isAdmin) {
+      groupOptions.push({
+        id: "edit-group",
+        label: "Edit Grup",
+        icon: Pencil,
+        badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+        onSelect: () => setOpenEditGroup(true),
+      });
+    }
+
+    groupOptions.push({
+      id: "add-account",
+      label: "Tambah Rekening",
+      icon: CreditCard,
+      badgeClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
+      onSelect: () => setOpenAddAccount(true),
+    });
+
+    const transactionOptions = getTransactionFloatingOptions({
+      onTransfer: () => openModal("transfer"),
+      onIncome: () => openModal("transaction", { type: "income" }),
+      onExpense: () => openModal("transaction", { type: "expense" }),
+    });
+
+    return [...groupOptions, ...transactionOptions];
+  }, [isAdmin, isOwner, openModal]);
+
   if (isInitialLoading || isUserLoading) {
     return <GroupDetailSkeleton />;
   }
@@ -693,142 +785,52 @@ export default function GroupDetailView({ groupId }: Props) {
         isLoading={isMutating}
       />
 
-      <div className="space-y-4 sm:space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            {/* <Link
-              href="/dashboard/groups"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Kembali ke Daftar Grup
-            </Link> */}
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="wrap-break-word text-xl sm:text-2xl font-semibold text-foreground">
-                {group.name}
-              </h2>
-              <Badge variant="outline">{group.type}</Badge>
-              {myRole && (
-                <Badge variant="secondary" className="capitalize">
-                  {myRole}
-                </Badge>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setOpenEditGroup(true)}
-                className="gap-1.5"
-              >
-                <Pencil className="h-4 w-4" />
-                Edit Grup
-              </Button>
-            )}
-            {isOwner ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => setConfirmDialog({ kind: "deleteGroup" })}
-                className="gap-1.5"
-              >
-                <Trash2 className="h-4 w-4" />
-                Hapus Grup
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirmDialog({ kind: "leaveGroup" })}
-                className="gap-1.5 text-red-600 hover:text-red-700"
-              >
-                <LogOut className="h-4 w-4" />
-                Keluar Grup
-              </Button>
-            )}
-          </div>
-        </div>
-
+      <div className="space-y-4 sm:space-y-6 lg:pb-20">
         {/* Summary Cards */}
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-          <Card className="shadow-sm">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Saldo Rekening Grup
-                </span>
-                <Wallet className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-semibold text-foreground">
-                Rp {totalGroupBalance.toLocaleString("id-ID")}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {groupAccounts.length} rekening bersama
-              </p>
-            </CardContent>
-          </Card>
+        <div className="grid gap-3 sm:gap-6 grid-cols-2 lg:grid-cols-3">
+          <TitleCard
+            title="Saldo Rekening Grup"
+            total={totalGroupBalance}
+            icon={<Wallet className="h-5 w-5 text-muted-foreground" />}
+            variant="neutral"
+            currency={primaryCurrency}
+            subtitle={`${groupAccounts.length} rekening bersama`}
+            className="col-span-2 lg:col-span-1"
+          />
 
-          <Card className="shadow-sm">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Pemasukan Grup
-                </span>
-                <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-semibold text-emerald-600 dark:text-emerald-400">
-                Rp {derivedSummary.totalIncome.toLocaleString("id-ID")}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Periode terpilih
-              </p>
-            </CardContent>
-          </Card>
+          <TitleCard
+            title="Pemasukan Grup"
+            total={derivedSummary.totalIncome}
+            icon={
+              <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            }
+            variant="income"
+            currency={primaryCurrency}
+            subtitle="Periode terpilih"
+            compactMobile
+          />
 
-          <Card className="shadow-sm">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Pengeluaran Grup
-                </span>
-                <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-semibold text-red-600 dark:text-red-400">
-                Rp {derivedSummary.totalExpense.toLocaleString("id-ID")}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Periode terpilih
-              </p>
-            </CardContent>
-          </Card>
+          <TitleCard
+            title="Pengeluaran Grup"
+            total={derivedSummary.totalExpense}
+            icon={
+              <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />
+            }
+            variant="expense"
+            currency={primaryCurrency}
+            subtitle="Periode terpilih"
+            compactMobile
+          />
         </div>
 
-        {/* Group Shared Accounts */}
-        <Card className="shadow-sm">
-          <CardContent className="p-5 sm:p-6">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-emerald-600" />
-                <h3 className="text-base font-semibold text-foreground">
-                  Rekening Grup
-                </h3>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setOpenAddAccount(true)}
-                className="gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Tambah Rekening Grup
-              </Button>
+        {/* Group Shared Accounts & Expense Donut Chart */}
+        <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
+          <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
+            <div className="mb-3 sm:mb-4 flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-emerald-600" />
+              <h3 className="text-base sm:text-lg text-foreground">
+                Rekening Grup
+              </h3>
             </div>
 
             {groupAccounts.length === 0 ? (
@@ -837,7 +839,7 @@ export default function GroupDetailView({ groupId }: Props) {
                 anggota dapat mencatat transaksi grup.
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {groupAccounts.map((acc) => {
                   const style =
                     accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
@@ -870,8 +872,17 @@ export default function GroupDetailView({ groupId }: Props) {
                 })}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+
+          <CategoryExpenseChart
+            data={categoryExpenses}
+            title="Pengeluaran Grup per Kategori"
+            height={240}
+            currency={primaryCurrency}
+            emptyTitle="Belum ada pengeluaran pada periode ini"
+            isLoading={isTxRefreshing && !txSummary}
+          />
+        </div>
 
         {/* Main Grid: Transactions + Members */}
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
@@ -911,11 +922,27 @@ export default function GroupDetailView({ groupId }: Props) {
                 setConfirmDialog({ kind: "removeMember", member })
               }
               onRevokeInvitation={(invId) => void handleRevokeInvitation(invId)}
+              onLeaveGroup={
+                !isOwner
+                  ? () => setConfirmDialog({ kind: "leaveGroup" })
+                  : undefined
+              }
               isMutating={isMutating}
             />
           </div>
         </div>
       </div>
+
+      <FloatingActionMenu
+        options={floatingMenuOptions}
+        open={openFloatingMenu}
+        onOpenChange={setOpenFloatingMenu}
+        menuAriaLabel="Menu aksi grup"
+        mainAriaLabel="Menu aksi grup"
+        closeAriaLabel="Tutup menu aksi grup"
+        disabled={isMutating}
+        containerClassName="lg:right-6 lg:bottom-6"
+      />
     </>
   );
 }

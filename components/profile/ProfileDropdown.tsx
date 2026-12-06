@@ -1,8 +1,6 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { LogOut, Pencil, User2 } from "lucide-react";
-import { resolveAvatarUrl } from "@/lib/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,9 +9,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useState } from "react";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { Spinner } from "@/components/ui/spinner";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 type Variant = "full" | "icon";
 interface ProfileDropdownProps {
@@ -30,33 +28,22 @@ export function ProfileDropdown({
   variant = "full",
   isLoggingOut = false,
 }: ProfileDropdownProps) {
-  const avatarUrl = resolveAvatarUrl(user.userProfile?.avatarUrl);
   const nameBase = user.userProfile.firstName || user.data.name;
   const displayName = user.userProfile.lastName
     ? `${nameBase} ${user.userProfile.lastName}`
     : nameBase;
   const initial = (displayName.charAt(0) || "?").toUpperCase();
-  const [imgError, setImgError] = useState(false);
   const isLogoutDisabled = !onLogout || isLoggingOut;
   const Trigger = (
     <>
-      {avatarUrl && !imgError ? (
-        <Image
-          key={avatarUrl}
-          src={avatarUrl}
-          alt="Avatar"
-          width={40}
-          height={40}
-          sizes="40px"
-          unoptimized
-          className="h-10 w-10 rounded-full object-cover"
-          onError={() => setImgError(true)}
-        />
-      ) : (
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white">
-          {initial}
-        </div>
-      )}
+      <UserAvatar
+        src={user.userProfile?.avatarUrl}
+        initial={initial}
+        size={40}
+        sizes="40px"
+        className="h-10 w-10 rounded-full object-cover"
+        fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white"
+      />
       {variant === "full" && (
         <div className="min-w-0 flex-1 text-left">
           <p className="truncate text-sm text-foreground">{displayName}</p>

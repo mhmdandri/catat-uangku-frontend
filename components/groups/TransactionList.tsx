@@ -59,25 +59,24 @@ export default function TransactionList({
     return transactions.filter((t) => t.type === filterType);
   }, [filterType, onFilterTypeChange, transactions]);
 
-  const totalItems = pagination?.total_items ?? filtered.length;
-
   return (
     <Card className="gap-4 py-4 shadow-sm sm:gap-5 sm:py-6">
-      <CardHeader className="flex flex-col gap-3 px-4 sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex w-full flex-col items-stretch gap-3 px-4 sm:px-6">
+        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-2 sm:justify-start">
             <CardTitle className="text-base sm:text-lg">
               Transaksi Grup
             </CardTitle>
-            {!isLoading && (
-              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                {totalItems}
-              </span>
-            )}
           </div>
 
           {(onOpenDateFilter || onOpenAddTransaction) && (
-            <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div
+              className={`grid w-full gap-2 sm:flex sm:w-auto ${
+                onOpenDateFilter && onOpenAddTransaction
+                  ? "grid-cols-2"
+                  : "grid-cols-1"
+              }`}
+            >
               {onOpenDateFilter && (
                 <Button
                   type="button"
@@ -85,7 +84,7 @@ export default function TransactionList({
                   variant="outline"
                   onClick={onOpenDateFilter}
                   disabled={isLoading}
-                  className="flex-1 justify-center gap-1.5 sm:flex-initial"
+                  className="w-full justify-center gap-1.5 sm:w-auto"
                 >
                   <Calendar className="h-4 w-4" />
                   Tanggal
@@ -96,7 +95,7 @@ export default function TransactionList({
                   type="button"
                   size="sm"
                   onClick={onOpenAddTransaction}
-                  className="flex-1 justify-center gap-1.5 sm:flex-initial"
+                  className="w-full justify-center gap-1.5 sm:w-auto"
                 >
                   <Plus className="h-4 w-4" />
                   Transaksi
@@ -106,7 +105,7 @@ export default function TransactionList({
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1 sm:inline-flex sm:w-fit">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1 sm:inline-flex sm:w-fit">
           {(["all", "income", "expense"] as const).map((type) => (
             <Button
               key={type}
@@ -114,7 +113,7 @@ export default function TransactionList({
               size="sm"
               variant={filterType === type ? "default" : "ghost"}
               onClick={() => handleFilterClick(type)}
-              className="h-8 whitespace-nowrap px-1.5 text-[11px] font-medium sm:px-3 sm:text-xs"
+              className="h-8 w-full whitespace-nowrap px-1.5 text-[11px] font-medium sm:w-auto sm:px-3 sm:text-xs"
             >
               {type === "all"
                 ? "Semua"

@@ -16,7 +16,7 @@ export default function HeaderCards({
   isLoading = false,
 }: Props) {
   return (
-    <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+    <div className="hidden gap-4 sm:gap-6 md:grid md:grid-cols-3">
       <Card className="shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">

@@ -1,11 +1,16 @@
 "use client";
-import { createContext, useContext } from "react";
+import {
+  createContext,
+  useContext,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import type { AuthMeResponse } from "@/lib/types/auth";
 
 type UserContextValue = {
   user: AuthMeResponse | null;
   isLoading: boolean;
-  setUser: (u: AuthMeResponse | null) => void;
+  setUser: Dispatch<SetStateAction<AuthMeResponse | null>>;
 };
 
 const UserContext = createContext<UserContextValue | undefined>(undefined);

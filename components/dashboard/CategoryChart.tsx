@@ -2,17 +2,83 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { PieChart as PieChartIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatMoney } from "@/lib/accountHelpers";
+import type { CategoryExpensePoint } from "@/lib/types/dashboard";
+import type { Transaction } from "@/lib/types/transaction";
 
-type CategoryExpense = {
+export type CategoryExpenseChartItem = {
   name: string;
   value: number;
   color: string;
 };
 
+/** Groups category expenses into top categories plus a combined "Lainnya" slice for donut/pie charts. */
+export function toCategoryExpenseChartData(
+  items: CategoryExpensePoint[] = [],
+  maxItems = 5
+): CategoryExpenseChartItem[] {
+  if (items.length <= maxItems) {
+    return items.map((item) => ({
+      name: item.name,
+      value: item.amount,
+      color: item.color || "#6b7280",
+    }));
+  }
+
+  const topItems = items.slice(0, maxItems).map((item) => ({
+    name: item.name,
+    value: item.amount,
+    color: item.color || "#6b7280",
+  }));
+  const otherTotal = items
+    .slice(maxItems)
+    .reduce((acc, item) => acc + item.amount, 0);
+
+  if (otherTotal > 0) {
+    topItems.push({
+      name: "Lainnya",
+      value: otherTotal,
+      color: "#6b7280",
+    });
+  }
+  return topItems;
+}
+
+/** Fallback aggregation when summary.expense_by_category is not present. */
+export function summarizeExpenseCategoriesFromTransactions(
+  transactions: Transaction[]
+): CategoryExpensePoint[] {
+  const byCategory = new Map<string, CategoryExpensePoint>();
+
+  for (const tx of transactions) {
+    if (tx.type !== "expense") continue;
+    const categoryId = tx.category?.id || tx.category_id || "uncategorized";
+    const existing = byCategory.get(categoryId);
+    const amount = Math.abs(tx.total_amount ?? 0);
+
+    if (existing) {
+      existing.amount += amount;
+    } else {
+      byCategory.set(categoryId, {
+        category_id: categoryId,
+        name: tx.category?.name || "Lainnya",
+        color: tx.category?.color || "#6b7280",
+        icon: tx.category?.icon || "Circle",
+        amount,
+      });
+    }
+  }
+
+  return Array.from(byCategory.values()).sort((a, b) => b.amount - a.amount);
+}
+
 interface CategoryExpenseChartProps {
-  data: CategoryExpense[];
+  data: CategoryExpenseChartItem[];
   title?: string;
   height?: number;
+  currency?: string;
+  emptyTitle?: string;
+  emptyDescription?: string;
   isLoading?: boolean;
 }
 
@@ -20,6 +86,9 @@ export function CategoryExpenseChart({
   data,
   title = "Pengeluaran per Kategori",
   height = 300,
+  currency = "IDR",
+  emptyTitle = "Belum ada pengeluaran bulan ini",
+  emptyDescription = "Proporsi pengeluaran berdasarkan kategori akan muncul otomatis.",
   isLoading = false,
 }: CategoryExpenseChartProps) {
   const tooltipStyle = {
@@ -44,11 +113,9 @@ export function CategoryExpenseChart({
         ) : !hasData ? (
           <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
             <PieChartIcon className="mb-2 h-10 w-10 opacity-40" />
-            <p className="text-sm font-medium text-foreground">
-              Belum ada pengeluaran bulan ini
-            </p>
+            <p className="text-sm font-medium text-foreground">{emptyTitle}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Proporsi pengeluaran berdasarkan kategori akan muncul otomatis.
+              {emptyDescription}
             </p>
           </div>
         ) : (
@@ -74,7 +141,7 @@ export function CategoryExpenseChart({
                 labelStyle={{ color: "var(--foreground)" }}
                 itemStyle={{ color: "var(--foreground)" }}
                 formatter={(value) =>
-                  `Rp ${Number(value ?? 0).toLocaleString("id-ID")}`
+                  formatMoney(Number(value ?? 0), currency)
                 }
               />
             </PieChart>

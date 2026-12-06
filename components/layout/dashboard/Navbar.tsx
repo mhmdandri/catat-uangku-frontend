@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import { Skeleton } from "../../ui/skeleton";
 import { Button } from "../../ui/button";
+import { Badge } from "../../ui/badge";
 import { useToggleStore } from "@/store/useToggleStore";
 import { useModalStore } from "@/store/useModalStore";
+import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
 import { ProfileDropdown } from "@/components/profile/ProfileDropdown";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { toastInfo } from "@/lib/toast";
@@ -155,6 +157,8 @@ export function Navbar({
   isLoggingOut,
 }: NavbarProps) {
   const { openModal } = useModalStore();
+  const groupHeader = useGroupHeaderStore((state) => state.groupHeader);
+  const groupHeaderError = useGroupHeaderStore((state) => state.hasError);
   const showBalances = useToggleStore(
     (state) => state.toggles.balanceVisibility
   );
@@ -165,12 +169,24 @@ export function Navbar({
   const toggleShowBalances = () => toggle("balanceVisibility");
 
   const initial = userData?.userProfile.firstName || userData?.data.name || "?";
+  const isGroupDetailRoute = pathname.startsWith("/dashboard/groups/");
+  const activeGroupId = isGroupDetailRoute
+    ? pathname.slice("/dashboard/groups/".length).split("/")[0]
+    : null;
+  const activeGroupHeader =
+    isGroupDetailRoute &&
+    activeGroupId &&
+    groupHeader?.groupId === activeGroupId
+      ? groupHeader
+      : null;
+  const isGroupHeaderLoading =
+    isGroupDetailRoute && !activeGroupHeader && !groupHeaderError;
 
   const pageConfig: PageConfig =
     PAGE_CONFIG[pathname] ??
-    (pathname.startsWith("/dashboard/groups/")
+    (isGroupDetailRoute
       ? {
-          title: "Detail Grup",
+          title: activeGroupHeader?.name ?? "Detail Grup",
           description: "Kelola transaksi, rekening, dan anggota grup",
           actions: [
             {
@@ -251,11 +267,31 @@ export function Navbar({
       <header className="border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg sm:text-2xl text-foreground">
-              {config.title}
-            </h1>
-            {isLoading || !userData ? (
+            {isGroupHeaderLoading ? (
+              <Skeleton className="h-6 sm:h-7 w-40 sm:w-52" />
+            ) : (
+              <h1 className="truncate text-lg sm:text-2xl text-foreground">
+                {config.title}
+              </h1>
+            )}
+            {isLoading || !userData || isGroupHeaderLoading ? (
               <Skeleton className="h-4 mt-2 w-40 sm:w-48" />
+            ) : activeGroupHeader ? (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {activeGroupHeader.type && (
+                  <Badge variant="outline" className="text-[11px] font-normal">
+                    {activeGroupHeader.type}
+                  </Badge>
+                )}
+                {activeGroupHeader.role && (
+                  <Badge
+                    variant="secondary"
+                    className="capitalize text-[11px] font-normal"
+                  >
+                    {activeGroupHeader.role}
+                  </Badge>
+                )}
+              </div>
             ) : config.description ? (
               <p className="mt-1 line-clamp-2 text-xs sm:text-sm text-muted-foreground">
                 {config.description}

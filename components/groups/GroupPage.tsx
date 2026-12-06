@@ -18,6 +18,12 @@ import GroupListView from "./GroupListView";
 import AddGroupModal from "./AddGroupModal";
 import AcceptTokenModal from "./AcceptTokenModal";
 import GroupSummaryCards from "./GroupSummaryCard";
+import GroupSearchCard from "./GroupSearchCard";
+import {
+  getActiveGroupMembers,
+  getUserGroupRole,
+  searchGroups,
+} from "@/lib/groupHelpers";
 import { useUser } from "../providers/UserProvider";
 import { useModalStore } from "@/store/useModalStore";
 import { get, post } from "@/lib/axios";
@@ -60,6 +66,7 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   const [pendingInvitations, setPendingInvitations] = useState<
     PendingInvitation[]
   >([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isMutating, setIsMutating] = useState(false);
 
   const acceptTokenFromUrl = searchParams.get("accept_token") ?? "";
@@ -107,24 +114,25 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   }, [user?.data?.id]);
 
   const groups = useMemo(() => groupsState ?? [], [groupsState]);
+  const groupById = useMemo(
+    () => new Map(groups.map((group) => [group.id, group])),
+    [groups]
+  );
 
   const getGroupMembers = useCallback(
     (groupId: string): GroupMember[] => {
-      const group = groups.find((item) => item.id === groupId);
-      if (!group?.members?.length) return [];
-      return group.members.filter((member) => member.is_active);
+      const group = groupById.get(groupId);
+      return group ? getActiveGroupMembers(group) : [];
     },
-    [groups]
+    [groupById]
   );
 
   const getMyRole = useCallback(
     (groupId: string): GroupRole | undefined => {
-      if (!user?.data?.id) return undefined;
-      return getGroupMembers(groupId).find(
-        (member) => member.user_id === user.data.id
-      )?.role;
+      const group = groupById.get(groupId);
+      return group ? getUserGroupRole(group, user?.data?.id) : undefined;
     },
-    [getGroupMembers, user?.data?.id]
+    [groupById, user?.data?.id]
   );
 
   const isGroupAdmin = useCallback(
@@ -137,15 +145,20 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
 
   const totalMembers = useMemo(() => {
     if (summaryState) return summaryState.totalMembers;
-    return groups.reduce((sum, group) => {
-      const activeMembers =
-        group.members?.filter((member) => member.is_active) ?? [];
-      return sum + activeMembers.length;
-    }, 0);
+    return groups.reduce(
+      (sum, group) => sum + getActiveGroupMembers(group).length,
+      0
+    );
   }, [groups, summaryState]);
 
   const totalGroups = summaryState?.totalGroups ?? groups.length;
   const totalTransactions = summaryState?.totalTransactions ?? 0;
+
+  const filteredGroups = useMemo(
+    () => searchGroups(groups, searchQuery),
+    [groups, searchQuery]
+  );
+  const isSearchActive = searchQuery.trim().length > 0;
 
   const handleCreateGroup = async (payload: GroupPayload) => {
     setIsMutating(true);
@@ -233,6 +246,13 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
           totalTransactions={totalTransactions}
         />
 
+        <GroupSearchCard
+          searchQuery={searchQuery}
+          onChangeSearch={setSearchQuery}
+          filteredCount={filteredGroups.length}
+          totalCount={groups.length}
+        />
+
         {pendingInvitations.length > 0 && (
           <Card className="gap-4 border-emerald-200/80 bg-emerald-50/40 py-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/5 sm:gap-5 sm:py-6">
             <CardHeader className="px-4 pb-1 sm:px-6">
@@ -296,12 +316,14 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
         )}
 
         <GroupListView
-          groups={groups}
+          groups={filteredGroups}
           getGroupMembers={getGroupMembers}
           getMyRole={getMyRole}
           isGroupAdmin={isGroupAdmin}
           onSelectGroup={(id) => router.push(`/dashboard/groups/${id}`)}
           onOpenAddGroup={() => openModal("group")}
+          isSearchActive={isSearchActive}
+          onResetSearch={() => setSearchQuery("")}
         />
       </div>
     </>

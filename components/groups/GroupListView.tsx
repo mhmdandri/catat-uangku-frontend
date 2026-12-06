@@ -1,4 +1,4 @@
-import { Plus, Users } from "lucide-react";
+import { Plus, RotateCcw, SearchX, Users } from "lucide-react";
 import GroupCard from "./GroupCard";
 import { Button } from "../ui/button";
 import type { Group, GroupMember, GroupRole } from "@/lib/types/group";
@@ -10,6 +10,8 @@ type Props = {
   isGroupAdmin?: (groupId: string) => boolean;
   onSelectGroup: (groupId: string) => void;
   onOpenAddGroup?: () => void;
+  isSearchActive?: boolean;
+  onResetSearch?: () => void;
 };
 
 export default function GroupListView({
@@ -19,8 +21,37 @@ export default function GroupListView({
   isGroupAdmin,
   onSelectGroup,
   onOpenAddGroup,
+  isSearchActive = false,
+  onResetSearch,
 }: Props) {
   if (groups.length === 0) {
+    if (isSearchActive) {
+      return (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-14 px-6 text-center">
+          <div className="mb-3 rounded-full bg-muted p-4 text-muted-foreground">
+            <SearchX className="h-8 w-8" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">
+            Grup tidak ditemukan
+          </h3>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Tidak ada grup yang sesuai dengan kata kunci pencarian.
+          </p>
+          {onResetSearch && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onResetSearch}
+              className="mt-4 gap-2"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Pencarian
+            </Button>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card py-14 px-6 text-center">
         <div className="mb-3 rounded-full bg-emerald-500/10 p-4 text-emerald-600 dark:text-emerald-400">
