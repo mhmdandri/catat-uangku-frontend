@@ -1,3 +1,4 @@
+import { formatMoney, getCurrencySymbol } from "@/lib/accountHelpers";
 import { Account } from "@/lib/types/account";
 import { Transaction } from "@/lib/types/transaction";
 import { CreditCard, TrendingUp, Wallet } from "lucide-react";
@@ -78,10 +79,13 @@ export const AccountStats: React.FC<AccountStatsProps> = ({
         <p className="mt-2 text-sm text-muted-foreground">
           {hasAccounts
             ? showBalances
-              ? `Rp ${(highestBalanceAccount?.balance ?? 0).toLocaleString(
-                  "id-ID"
-                )}`
-              : "Rp ••••••••"
+              ? formatMoney(
+                  highestBalanceAccount?.balance ?? 0,
+                  highestBalanceAccount?.currency || "IDR"
+                )
+              : `${getCurrencySymbol(
+                  highestBalanceAccount?.currency || "IDR"
+                )} ••••••••`
             : "Belum ada saldo"}
         </p>
       </div>

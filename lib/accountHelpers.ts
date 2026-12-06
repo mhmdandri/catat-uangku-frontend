@@ -9,6 +9,7 @@ import {
   Summary,
 } from "./types/account";
 import type { Transaction } from "./types/transaction";
+import { usePreferencesStore } from "@/store/usePreferencesStore";
 
 type AccountTypeStyle = {
   icon: LucideIcon;
@@ -104,11 +105,14 @@ export function calculateAccountTotalsByCurrency(
   );
 }
 
-export const createInitialAccountForm = (): AddAccountFormData => ({
+export const createInitialAccountForm = (
+  defaultCurrency?: string
+): AddAccountFormData => ({
   name: "",
   number: "",
   type: "bank",
-  currency: "IDR",
+  currency:
+    defaultCurrency || usePreferencesStore.getState().currency || "IDR",
   first_balance: 0,
 });
 

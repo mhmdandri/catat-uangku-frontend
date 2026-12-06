@@ -155,11 +155,13 @@ export function Navbar({
   isLoggingOut,
 }: NavbarProps) {
   const { openModal } = useModalStore();
-  const { isActive, toggle } = useToggleStore();
+  const showBalances = useToggleStore(
+    (state) => state.toggles.balanceVisibility
+  );
+  const toggle = useToggleStore((state) => state.toggle);
   const pathname = usePathname();
   const router = useRouter();
 
-  const showBalances = isActive("balanceVisibility");
   const toggleShowBalances = () => toggle("balanceVisibility");
 
   const initial = userData?.userProfile.firstName || userData?.data.name || "?";
