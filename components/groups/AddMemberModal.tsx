@@ -4,6 +4,13 @@ import { Check, Copy, LoaderIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import type { GroupInvitation } from "@/lib/types/group";
 import { toastSuccess } from "@/lib/toast";
 
@@ -172,18 +179,30 @@ export default function AddMemberModal({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm text-muted-foreground">Peran</label>
-              <select
-                value={role}
-                onChange={(e) =>
-                  setRole(e.target.value as "admin" | "member")
-                }
-                disabled={isLoading}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              <label
+                htmlFor="member-role"
+                className="text-sm text-muted-foreground"
               >
-                <option value="member">Member (catat &amp; lihat transaksi)</option>
-                <option value="admin">Admin (kelola grup &amp; undang anggota)</option>
-              </select>
+                Peran
+              </label>
+              <Select
+                name="role"
+                value={role}
+                onValueChange={(value) => setRole(value as "admin" | "member")}
+                disabled={isLoading}
+              >
+                <SelectTrigger id="member-role" className="w-full h-10">
+                  <SelectValue placeholder="Pilih peran" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="member">
+                    Member (catat &amp; lihat transaksi)
+                  </SelectItem>
+                  <SelectItem value="admin">
+                    Admin (kelola grup &amp; undang anggota)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

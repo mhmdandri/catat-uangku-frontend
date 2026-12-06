@@ -1,6 +1,13 @@
 import { LoaderIcon, X } from "lucide-react";
 import React from "react";
 import { SelectCurrency } from "../SelectCurrency";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { AddAccountFormData, AccountType } from "@/lib/types/account";
 
 interface AddAccountModalProps {
@@ -81,22 +88,35 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             >
               Tipe Rekening
             </label>
-            <select
-              id="type"
+            <Select
+              name="type"
               value={formData.type}
-              onChange={(e) =>
+              onValueChange={(value) =>
                 onChange({
                   ...formData,
-                  type: e.target.value as AccountType,
+                  type: value as AccountType,
                 })
               }
-              className="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-foreground px-4 py-2.5 sm:py-2 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               disabled={isLoading}
             >
-              <option value="bank">Bank</option>
-              <option value="e-wallet">E-Wallet</option>
-              <option value="cash">Cash</option>
-            </select>
+              <SelectTrigger
+                id="type"
+                className="w-full h-auto min-h-11 sm:min-h-10 py-2.5 sm:py-2"
+              >
+                <SelectValue placeholder="Pilih tipe rekening" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="bank" className="py-2.5 sm:py-2">
+                  Bank
+                </SelectItem>
+                <SelectItem value="e-wallet" className="py-2.5 sm:py-2">
+                  E-Wallet
+                </SelectItem>
+                <SelectItem value="cash" className="py-2.5 sm:py-2">
+                  Cash
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div>

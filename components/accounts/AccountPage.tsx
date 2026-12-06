@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AccountSummary } from "@/components/accounts/AccountSummary";
 import { AccountCard } from "@/components/accounts/AccountCard";
 import { useToggleStore } from "@/store/useToggleStore";
+import { usePreferencesStore } from "@/store/usePreferencesStore";
 import {
   createAccountPayload,
   createInitialAccountForm,
@@ -30,9 +31,10 @@ import { Transaction } from "@/lib/types/transaction";
 
 const AccountPage: React.FC = () => {
   const { user, isLoading: isUserLoading } = useUser();
-  const showBalances = useToggleStore((state) =>
-    state.isActive("balanceVisibility")
+  const showBalances = useToggleStore(
+    (state) => state.toggles.balanceVisibility
   );
+  const defaultCurrency = usePreferencesStore((state) => state.currency);
   const { isOpen, closeModal } = useModalStore();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [summaries, setSummaries] = useState<Summary[]>([]);
@@ -192,7 +194,7 @@ const AccountPage: React.FC = () => {
         toastSuccess("Akun berhasil ditambahkan");
         setAccounts(refreshed.data ?? []);
         setSummaries(refreshed.summary ?? []);
-        setFormData(createInitialAccountForm());
+        setFormData(createInitialAccountForm(defaultCurrency));
         closeModal("account");
       } catch (error) {
         if (axios.isAxiosError(error)) {
@@ -209,7 +211,7 @@ const AccountPage: React.FC = () => {
         setIsAccountMutating(false);
       }
     },
-    [formData, user?.data.id, closeModal, isAccountMutating]
+    [formData, user?.data.id, closeModal, isAccountMutating, defaultCurrency]
   );
   const handleConfirmDelete = (accountId: string) => {
     setShowModalDelete(true);

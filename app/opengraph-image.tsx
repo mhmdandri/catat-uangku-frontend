@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
 import { siteConfig } from "@/lib/site";
 
-export const runtime = "edge";
 export const size = {
   width: 1200,
   height: 630,
@@ -51,10 +50,17 @@ export default function OpenGraphImage() {
             opacity: 0.25,
           }}
         />
-        <div style={{ position: "relative", zIndex: 1 }}>
+        <div
+          style={{
+            position: "relative",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+          }}
+        >
           <div
             style={{
-              display: "inline-flex",
+              display: "flex",
               alignItems: "center",
               padding: "12px 24px",
               borderRadius: "999px",

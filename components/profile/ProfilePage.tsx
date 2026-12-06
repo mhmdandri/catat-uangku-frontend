@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ProfileHeaderCard from "@/components/profile/ProfileHeaderCard";
 import ProfileTabs from "@/components/profile/ProfileTabs";
@@ -15,6 +15,11 @@ import ProfileSkeleton from "./ProfileSkeleton";
 import { useTheme } from "next-themes";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { Preferences, Profile, ProfileUpdatePayload } from "@/lib/types/profile";
+import {
+  usePreferencesStore,
+  type NotificationPreferenceKey,
+} from "@/store/usePreferencesStore";
+import { useToggleStore } from "@/store/useToggleStore";
 
 export type ActiveTab = "profile" | "security" | "preferences";
 const ProfilePage = () => {
@@ -27,6 +32,20 @@ const ProfilePage = () => {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const { theme, setTheme } = useTheme();
+  const currency = usePreferencesStore((state) => state.currency);
+  const language = usePreferencesStore((state) => state.language);
+  const notifications = usePreferencesStore((state) => state.notifications);
+  const profilePublic = usePreferencesStore((state) => state.profilePublic);
+  const setCurrency = usePreferencesStore((state) => state.setCurrency);
+  const setLanguage = usePreferencesStore((state) => state.setLanguage);
+  const setNotification = usePreferencesStore((state) => state.setNotification);
+  const setProfilePublic = usePreferencesStore(
+    (state) => state.setProfilePublic
+  );
+  const showBalance = useToggleStore(
+    (state) => state.toggles.balanceVisibility
+  );
+  const setToggle = useToggleStore((state) => state.setToggle);
   const [profileFormData, setProfileFormData] = useState<ProfileUpdatePayload>({
     first_name: "",
     last_name: "",
@@ -66,21 +85,19 @@ const ProfilePage = () => {
     });
   }, [user]);
 
-  const [preferences, setPreferences] = useState<Preferences>({
-    currency: "IDR",
-    language: "id",
-    theme: "system",
-    notifications: {
-      email: true,
-      push: true,
-      budgetAlert: true,
-      transactionReminder: false,
-    },
-    privacy: {
-      showBalance: true,
-      profilePublic: false,
-    },
-  });
+  const preferences = useMemo<Preferences>(
+    () => ({
+      currency,
+      language,
+      theme: (theme as Preferences["theme"]) || "system",
+      notifications,
+      privacy: {
+        showBalance,
+        profilePublic,
+      },
+    }),
+    [currency, language, theme, notifications, showBalance, profilePublic]
+  );
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -186,25 +203,30 @@ const ProfilePage = () => {
     key: string,
     value: unknown
   ) => {
+    if (category === "currency" && typeof value === "string") {
+      setCurrency(value);
+      return;
+    }
+    if (category === "language" && typeof value === "string") {
+      setLanguage(value);
+      return;
+    }
     if (category === "theme" && typeof value === "string") {
       setTheme(value);
+      return;
     }
-    setPreferences((prev) => ({
-      ...prev,
-      [category]: {
-        ...(prev[category] as Record<string, unknown>),
-        [key]: value,
-      },
-    }));
+    if (category === "notifications") {
+      setNotification(key as NotificationPreferenceKey, Boolean(value));
+      return;
+    }
+    if (category === "privacy") {
+      if (key === "showBalance") {
+        setToggle("balanceVisibility", Boolean(value));
+      } else if (key === "profilePublic") {
+        setProfilePublic(Boolean(value));
+      }
+    }
   };
-  useEffect(() => {
-    if (theme) {
-      setPreferences((prev) => ({
-        ...prev,
-        theme: theme as "light" | "dark" | "system",
-      }));
-    }
-  }, [theme]);
 
   useEffect(() => {
     if (searchParams.get("edit") === "true") {
