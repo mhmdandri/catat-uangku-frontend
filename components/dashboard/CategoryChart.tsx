@@ -1,8 +1,11 @@
 "use client";
+import { useSyncExternalStore } from "react";
+import { useTheme } from "next-themes";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { PieChart as PieChartIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/accountHelpers";
+import { resolveCategoryColor } from "@/lib/categoryColor";
 import type { CategoryExpensePoint } from "@/lib/types/dashboard";
 import type { Transaction } from "@/lib/types/transaction";
 
@@ -82,6 +85,8 @@ interface CategoryExpenseChartProps {
   isLoading?: boolean;
 }
 
+const emptySubscribe = () => () => {};
+
 export function CategoryExpenseChart({
   data,
   title = "Pengeluaran per Kategori",
@@ -91,6 +96,15 @@ export function CategoryExpenseChart({
   emptyDescription = "Proporsi pengeluaran berdasarkan kategori akan muncul otomatis.",
   isLoading = false,
 }: CategoryExpenseChartProps) {
+  const { resolvedTheme } = useTheme();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const activeTheme = mounted && resolvedTheme === "dark" ? "dark" : "light";
+
   const tooltipStyle = {
     backgroundColor: "var(--card)",
     borderColor: "var(--border)",
@@ -133,7 +147,10 @@ export function CategoryExpenseChart({
                 dataKey="value"
               >
                 {data.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={resolveCategoryColor(entry.color, activeTheme)}
+                  />
                 ))}
               </Pie>
               <Tooltip

@@ -3,26 +3,9 @@ import type { Category } from "@/lib/types/category";
 import type { TransactionType } from "@/lib/types/transaction";
 import { Check, Plus, Search, X, ChevronDown, ChevronUp } from "lucide-react";
 import CategoryIcon from "./ui/CategoryIcon";
+import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
 import { useDeviceStore } from "@/store/useDeviceStore";
 
-const getContrastColor = (color?: string | null) => {
-  if (!color || color[0] !== "#") return undefined;
-  const hex = color.slice(1);
-  if (hex.length !== 3 && hex.length !== 6) return undefined;
-  const normalized =
-    hex.length === 3
-      ? hex
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : hex;
-  const r = parseInt(normalized.slice(0, 2), 16);
-  const g = parseInt(normalized.slice(2, 4), 16);
-  const b = parseInt(normalized.slice(4, 6), 16);
-  if ([r, g, b].some((v) => Number.isNaN(v))) return undefined;
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 160 ? "#111827" : "#F9FAFB";
-};
 interface CategoryPickerProps {
   data: Category[];
   selectedCategory?: Category;
@@ -108,7 +91,9 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
       <div className="grid grid-cols-3 gap-2 md:grid-cols-4">
         {visibleCategories.map((category) => {
           const isSelected = selectedCategory?.id === category.id;
-          const iconColor = getContrastColor(category.color) ?? category.color;
+          const adaptiveVars = category.color
+            ? getAdaptiveCategoryColorVars(category.color)
+            : undefined;
           return (
             <button
               key={category.id}
@@ -116,7 +101,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
               type="button"
               className={`group relative flex flex-col items-center gap-1 rounded-lg border p-2 transition ${
                 isSelected
-                  ? "border-emerald-600 bg-emerald-50"
+                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
                   : "border-border bg-background hover:bg-accent"
               }`}
             >
@@ -127,26 +112,32 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
               )}
 
               <div
-                className={`flex h-9 w-9 items-center justify-center rounded-lg bg-muted transition-transform duration-200 ${
+                className={`category-adaptive flex h-9 w-9 items-center justify-center rounded-lg bg-muted transition-transform duration-200 ${
                   isSelected ? "scale-110" : "group-hover:scale-105"
                 }`}
                 style={
-                  category.color
-                    ? { backgroundColor: category.color }
+                  adaptiveVars
+                    ? {
+                        ...adaptiveVars,
+                        backgroundColor: "var(--category-color)",
+                      }
                     : undefined
                 }
               >
                 <CategoryIcon
                   iconName={category.icon}
-                  color={iconColor}
+                  color={adaptiveVars ? "var(--category-contrast)" : undefined}
                   size={18}
                   showBackground={false}
+                  adaptToTheme={!adaptiveVars}
                 />
               </div>
 
               <p
                 className={`line-clamp-2 text-center text-xs transition-colors ${
-                  isSelected ? "text-emerald-900" : "text-gray-700"
+                  isSelected
+                    ? "text-emerald-900 dark:text-emerald-300"
+                    : "text-foreground/80"
                 }`}
               >
                 {category.name}

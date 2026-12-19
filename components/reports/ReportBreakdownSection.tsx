@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { accountTypeStyles, formatMoney } from "@/lib/accountHelpers";
+import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
 import type { AccountType } from "@/lib/types/account";
 import type {
   CategoryBreakdownItem,
@@ -279,10 +280,11 @@ export default function ReportBreakdownSection({
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full transition-all"
+                      className="category-adaptive h-full rounded-full transition-all"
                       style={{
+                        ...getAdaptiveCategoryColorVars(cat.color || "#10b981"),
                         width: `${Math.min(Math.max(cat.percentage, 2), 100)}%`,
-                        backgroundColor: cat.color || "#10b981",
+                        backgroundColor: "var(--category-color)",
                       }}
                     />
                   </div>

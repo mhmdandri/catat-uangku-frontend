@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import IconPicker from "@/components/ui/IconPicker";
 import CategoryIcon from "@/components/ui/CategoryIcon";
+import { normalizeHexColor } from "@/lib/categoryColor";
 import { post } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
 import type { Category } from "@/lib/types/category";
@@ -171,7 +172,7 @@ const AddCategoryModal = ({
             <div className="flex items-center gap-3">
               <input
                 type="color"
-                value={color}
+                value={normalizeHexColor(color) ?? DEFAULT_COLOR}
                 onChange={(e) => setColor(e.target.value)}
                 className="h-10 w-12 cursor-pointer rounded-md border border-border bg-background"
                 disabled={isSubmitting}

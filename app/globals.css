@@ -177,3 +177,16 @@
 html {
   scroll-behavior: smooth;
 }
+
+/* Adaptive category colors: automatically invert low-contrast colors per theme */
+.category-adaptive {
+  --category-color: var(--category-light);
+  --category-bg: var(--category-light-bg);
+  --category-contrast: var(--category-light-contrast);
+}
+
+.dark .category-adaptive {
+  --category-color: var(--category-dark);
+  --category-bg: var(--category-dark-bg);
+  --category-contrast: var(--category-dark-contrast);
+}
