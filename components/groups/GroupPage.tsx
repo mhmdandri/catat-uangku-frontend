@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import axios from "axios";
 import { Check, Mail, X } from "lucide-react";
 import type {
   Group,
@@ -31,27 +30,12 @@ import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
 type GroupPageProps = {
   data: Group[];
   summary?: GroupSummary;
 };
-
-function extractApiError(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err)) {
-    const data = err.response?.data as
-      | { error?: string; message?: string }
-      | string
-      | undefined;
-    return (
-      (typeof data === "object" && (data?.error || data?.message)) ||
-      (typeof data === "string" ? data : null) ||
-      err.message ||
-      fallback
-    );
-  }
-  return fallback;
-}
 
 export default function GroupsPage({ data, summary }: GroupPageProps) {
   const router = useRouter();
@@ -175,7 +159,12 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       }
       return true;
     } catch (err) {
-      toastError(extractApiError(err, "Gagal membuat grup"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "group",
+          fallback: "Gagal membuat grup. Silakan coba lagi.",
+        })
+      );
       return false;
     } finally {
       setIsMutating(false);
@@ -196,7 +185,12 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       }
       await Promise.all([refreshGroups(), fetchPendingInvitations()]);
     } catch (err) {
-      toastError(extractApiError(err, "Gagal menerima undangan"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "invitation",
+          fallback: "Gagal menerima undangan. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsMutating(false);
     }
@@ -209,7 +203,12 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       toastSuccess("Undangan ditolak");
       await fetchPendingInvitations();
     } catch (err) {
-      toastError(extractApiError(err, "Gagal menolak undangan"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "invitation",
+          fallback: "Gagal menolak undangan. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsMutating(false);
     }

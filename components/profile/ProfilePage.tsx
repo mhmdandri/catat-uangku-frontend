@@ -10,7 +10,7 @@ import ChangePasswordModal from "@/components/profile/ChangePasswordModal";
 import { useUser } from "../providers/UserProvider";
 import { api, put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
-import axios from "axios";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import ProfileSkeleton from "./ProfileSkeleton";
 import { useTheme } from "next-themes";
 import { AuthMeResponse } from "@/lib/types/auth";
@@ -134,10 +134,13 @@ const ProfilePage = () => {
       setIsEditingProfile(false);
       toastSuccess("Profil berhasil diperbarui");
     } catch (error) {
-      if (error instanceof Error) {
-        toastError(error.message);
-      }
-      setErrorMsg("Gagal menyimpan profil. Cek input dan coba lagi.");
+      const message = getFriendlyErrorMessage(error, {
+        context: "profile",
+        fallback:
+          "Gagal menyimpan perubahan profil. Periksa kembali data Anda dan coba lagi.",
+      });
+      toastError(message);
+      setErrorMsg(message);
     } finally {
       setSaving(false);
     }
@@ -183,23 +186,12 @@ const ProfilePage = () => {
       );
       toastSuccess("Avatar berhasil diunggah");
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const data = error.response?.data as
-          | { error?: string; message?: string }
-          | string
-          | undefined;
-        const message =
-          (typeof data === "object" && data?.error) ||
-          (typeof data === "object" && data?.message) ||
-          (typeof data === "string" ? data : null);
-        if (message) {
-          setErrorMsg(message);
-          toastError(message);
-          return;
-        }
-      }
-      setErrorMsg("Gagal mengunggah avatar. Coba lagi nanti.");
-      toastError("Gagal mengunggah avatar. Coba lagi nanti.");
+      const message = getFriendlyErrorMessage(error, {
+        context: "avatar",
+        fallback: "Gagal mengunggah foto profil. Silakan coba lagi.",
+      });
+      setErrorMsg(message);
+      toastError(message);
     } finally {
       setUploadingAvatar(false);
     }

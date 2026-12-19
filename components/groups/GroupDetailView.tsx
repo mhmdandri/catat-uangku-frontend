@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import axios from "axios";
 import {
   ArrowLeft,
   CreditCard,
@@ -41,6 +40,7 @@ import { useModalStore } from "@/store/useModalStore";
 import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
 import { del, get, post, put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import {
   accountTypeStyles,
   createInitialAccountForm,
@@ -84,22 +84,6 @@ type ConfirmDialogState =
   | { kind: "leaveGroup" }
   | { kind: "removeMember"; member: GroupMember }
   | null;
-
-function extractApiError(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err)) {
-    const data = err.response?.data as
-      | { error?: string; message?: string }
-      | string
-      | undefined;
-    return (
-      (typeof data === "object" && (data?.error || data?.message)) ||
-      (typeof data === "string" ? data : null) ||
-      err.message ||
-      fallback
-    );
-  }
-  return fallback;
-}
 
 export default function GroupDetailView({ groupId }: Props) {
   const router = useRouter();
@@ -301,7 +285,12 @@ export default function GroupDetailView({ groupId }: Props) {
       try {
         await fetchGroupTransactionsPage(targetRange, targetPage, targetType);
       } catch (err) {
-        toastError(extractApiError(err, "Gagal memuat transaksi grup"));
+        toastError(
+          getFriendlyErrorMessage(err, {
+            context: "transaction",
+            fallback: "Gagal memuat transaksi grup. Silakan coba lagi.",
+          })
+        );
       } finally {
         setIsTxRefreshing(false);
       }
@@ -352,7 +341,12 @@ export default function GroupDetailView({ groupId }: Props) {
           setPendingInvitations([]);
         }
       } catch (err) {
-        setFetchError(extractApiError(err, "Gagal memuat detail grup"));
+        setFetchError(
+          getFriendlyErrorMessage(err, {
+            context: "group",
+            fallback: "Gagal memuat detail grup. Silakan coba lagi.",
+          })
+        );
       } finally {
         setIsInitialLoading(false);
       }
@@ -481,7 +475,12 @@ export default function GroupDetailView({ groupId }: Props) {
       toastSuccess("Grup berhasil diperbarui");
       return true;
     } catch (err) {
-      toastError(extractApiError(err, "Gagal memperbarui grup"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "group",
+          fallback: "Gagal memperbarui grup. Silakan coba lagi.",
+        })
+      );
       return false;
     } finally {
       setIsMutating(false);
@@ -505,7 +504,12 @@ export default function GroupDetailView({ groupId }: Props) {
       }
       return res.data ?? null;
     } catch (err) {
-      toastError(extractApiError(err, "Gagal mengirim undangan"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "invitation",
+          fallback: "Gagal mengirim undangan. Silakan coba lagi.",
+        })
+      );
       return null;
     } finally {
       setIsMutating(false);
@@ -521,7 +525,12 @@ export default function GroupDetailView({ groupId }: Props) {
       );
       toastSuccess("Undangan berhasil dibatalkan");
     } catch (err) {
-      toastError(extractApiError(err, "Gagal membatalkan undangan"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "invitation",
+          fallback: "Gagal membatalkan undangan. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsMutating(false);
     }
@@ -550,7 +559,12 @@ export default function GroupDetailView({ groupId }: Props) {
       toastSuccess("Rekening grup berhasil ditambahkan");
       await fetchGroupWorkspace();
     } catch (err) {
-      toastError(extractApiError(err, "Gagal membuat rekening grup"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: "account",
+          fallback: "Gagal membuat rekening grup. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsMutating(false);
     }
@@ -590,7 +604,15 @@ export default function GroupDetailView({ groupId }: Props) {
         await fetchGroupWorkspace();
       }
     } catch (err) {
-      toastError(extractApiError(err, "Gagal memproses aksi"));
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context:
+            confirmDialog.kind === "deleteTransaction"
+              ? "transaction"
+              : "group",
+          fallback: "Gagal memproses tindakan. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsMutating(false);
     }

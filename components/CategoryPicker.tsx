@@ -4,7 +4,6 @@ import type { TransactionType } from "@/lib/types/transaction";
 import { Check, Plus, Search, X, ChevronDown, ChevronUp } from "lucide-react";
 import CategoryIcon from "./ui/CategoryIcon";
 import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
-import { useDeviceStore } from "@/store/useDeviceStore";
 
 interface CategoryPickerProps {
   data: Category[];
@@ -25,10 +24,9 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   onAddNew,
   initialVisibleCount,
 }) => {
-  const { isMobile } = useDeviceStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch] = useState(true);
-  const resolvedInitialVisibleCount = initialVisibleCount ?? (isMobile ? 3 : 4);
+  const resolvedInitialVisibleCount = initialVisibleCount ?? 3;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const filteredCategories = useMemo(() => {
@@ -88,7 +86,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
           )}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2 md:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2">
         {visibleCategories.map((category) => {
           const isSelected = selectedCategory?.id === category.id;
           const adaptiveVars = category.color

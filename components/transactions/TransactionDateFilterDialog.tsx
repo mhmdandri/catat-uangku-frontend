@@ -21,6 +21,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { Scope } from "@/lib/types/account";
 
 type DatePickerFieldProps = {
   label: string;
@@ -89,6 +97,8 @@ type TransactionDateFilterDialogProps = {
   endDate: string;
   onStartDateChange: (value: string) => void;
   onEndDateChange: (value: string) => void;
+  scope?: "all" | Scope;
+  onScopeChange?: (value: "all" | Scope) => void;
   onApply: () => void;
   onReset: () => void;
   isRangeInvalid: boolean;
@@ -102,12 +112,15 @@ const TransactionDateFilterDialog = ({
   endDate,
   onStartDateChange,
   onEndDateChange,
+  scope = "all",
+  onScopeChange,
   onApply,
   onReset,
   isRangeInvalid,
   isRefreshing = false,
 }: TransactionDateFilterDialogProps) => {
   const startDateValue = toDate(startDate);
+  const showScopeFilter = Boolean(onScopeChange);
 
   return (
     <Dialog
@@ -118,13 +131,37 @@ const TransactionDateFilterDialog = ({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Filter Tanggal</DialogTitle>
+          <DialogTitle>
+            {showScopeFilter ? "Filter Transaksi" : "Filter Tanggal"}
+          </DialogTitle>
           <DialogDescription>
-            Pilih rentang tanggal untuk memfilter transaksi
+            {showScopeFilter
+              ? "Pilih tipe transaksi dan/atau rentang tanggal untuk memfilter transaksi"
+              : "Pilih rentang tanggal untuk memfilter transaksi"}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
+          {onScopeChange && (
+            <div className="space-y-2">
+              <Label htmlFor="filter-transaction-scope">Tipe Transaksi</Label>
+              <Select
+                value={scope}
+                onValueChange={(value) => onScopeChange(value as "all" | Scope)}
+                disabled={isRefreshing}
+              >
+                <SelectTrigger id="filter-transaction-scope" className="w-full">
+                  <SelectValue placeholder="Semua" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua</SelectItem>
+                  <SelectItem value="personal">Pribadi</SelectItem>
+                  <SelectItem value="group">Grup</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <DatePickerField
             label="Tanggal mulai"
             value={startDate}

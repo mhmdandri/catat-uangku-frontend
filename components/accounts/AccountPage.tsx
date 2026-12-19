@@ -17,6 +17,7 @@ import { AccountStats } from "./AccountStats";
 import { AddAccountModal } from "./AddAccountModal";
 import { useModalStore } from "@/store/useModalStore";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import ModalDelete from "./ModalDelete";
 import SheetEdit from "./SheetEdit";
 import { AccountSummarySkeleton } from "./AccountSkeleton";
@@ -130,10 +131,10 @@ const AccountPage: React.FC = () => {
           setTransactionsByAccount((prev) => ({ ...prev, [accountId]: [] }));
           setTransactionsError((prev) => ({ ...prev, [accountId]: null }));
         } else {
-          const message =
-            axios.isAxiosError(error) && error.response?.data?.error
-              ? String(error.response.data.error)
-              : "Gagal memuat transaksi";
+          const message = getFriendlyErrorMessage(error, {
+            context: "transaction",
+            fallback: "Gagal memuat transaksi rekening. Silakan coba lagi.",
+          });
           setTransactionsByAccount((prev) => ({ ...prev, [accountId]: [] }));
           setTransactionsError((prev) => ({ ...prev, [accountId]: message }));
         }
@@ -197,16 +198,12 @@ const AccountPage: React.FC = () => {
         setFormData(createInitialAccountForm(defaultCurrency));
         closeModal("account");
       } catch (error) {
-        if (axios.isAxiosError(error)) {
-          const message =
-            (error.response?.data as { error?: string })?.error ??
-            error.message;
-          toastError(`Gagal menambahkan akun: ${message}`);
-          setFetchError(`Gagal menambahkan akun: ${message}`);
-        } else {
-          toastError("Gagal menambahkan akun");
-          setFetchError("Gagal menambahkan akun");
-        }
+        const message = getFriendlyErrorMessage(error, {
+          context: "account",
+          fallback: "Gagal menambahkan rekening. Silakan coba lagi.",
+        });
+        toastError(message);
+        setFetchError(message);
       } finally {
         setIsAccountMutating(false);
       }
@@ -238,12 +235,12 @@ const AccountPage: React.FC = () => {
         setSelectedAccDeleteId(null);
         setShowModalDelete(false);
       } catch (error) {
-        if (axios.isAxiosError(error)) {
-          const message =
-            (error.response?.data as { error?: string })?.error ??
-            error.message;
-          toastError(message);
-        }
+        toastError(
+          getFriendlyErrorMessage(error, {
+            context: "account",
+            fallback: "Gagal menghapus rekening. Silakan coba lagi.",
+          })
+        );
       } finally {
         setIsAccountMutating(false);
       }
@@ -270,23 +267,24 @@ const AccountPage: React.FC = () => {
     setIsAccountMutating(true);
     setFetchError(null);
     try {
-      const res = await put<{ message: string; data: Account }>(
+      await put<{ message: string; data: Account }>(
         `/accounts/${selectedAccEditId}`,
         formEdit
       );
       const refreshed = await get<AccountListResponse>(
         `/accounts/user/${user?.data.id}`
       );
-      toastSuccess(res.message);
+      toastSuccess("Akun berhasil diperbarui");
       setAccounts(refreshed.data ?? []);
       setSummaries(refreshed.summary ?? []);
       setShowEditForm(false);
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const message =
-          (error.response?.data as { error?: string })?.error ?? error.message;
-        toastError(message);
-      }
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "account",
+          fallback: "Gagal memperbarui rekening. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsAccountMutating(false);
     }

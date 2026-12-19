@@ -116,7 +116,7 @@ export async function proxyJson(req: NextRequest, opts: ProxyOptions) {
 
   if (!BACKEND_BASE) {
     return NextResponse.json(
-      { error: "BACKEND_BASE belum diset" },
+      { error: "Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi." },
       { status: 500 }
     );
   }
@@ -153,9 +153,9 @@ export async function proxyJson(req: NextRequest, opts: ProxyOptions) {
   let backendRes: Response;
   try {
     backendRes = await doFetch(accessToken);
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: "gagal menghubungi backend", detail: String(err) },
+      { error: "Tidak dapat terhubung ke server. Silakan coba beberapa saat lagi." },
       { status: 502 }
     );
   }

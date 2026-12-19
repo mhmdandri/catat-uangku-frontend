@@ -21,6 +21,7 @@ import axios from "axios";
 import { CategoryPicker } from "../CategoryPicker";
 import { useUser } from "../providers/UserProvider";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { TransactionPayload } from "@/lib/types/transaction";
 import { Category } from "@/lib/types/category";
 import { prepareScopedCategories } from "@/lib/categoryHelpers";
@@ -224,7 +225,7 @@ const AddTransaction = ({
     []
   );
 
-  const { categories: filteredCategories, groupCategoryCount } = useMemo(
+  const { categories: filteredCategories } = useMemo(
     () =>
       prepareScopedCategories(categories, {
         type: transactionType,
@@ -233,11 +234,6 @@ const AddTransaction = ({
       }),
     [categories, groupId, scope, transactionType]
   );
-
-  const categoryInitialVisibleCount =
-    scope === "group" && groupCategoryCount > 0
-      ? Math.max(isMobile ? 3 : 4, groupCategoryCount)
-      : undefined;
 
   const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;
   const isFormBlocked =
@@ -272,8 +268,8 @@ const AddTransaction = ({
       return (
         <div className="space-y-3">
           <Skeleton className="h-9 w-full" />
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, idx) => (
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
                 className="rounded-lg border border-border bg-background p-2"
@@ -298,7 +294,7 @@ const AddTransaction = ({
         data={filteredCategories}
         type={transactionType}
         onAddNew={handleOpenAddCategory}
-        initialVisibleCount={categoryInitialVisibleCount}
+        initialVisibleCount={3}
       />
     );
   };
@@ -357,18 +353,13 @@ const AddTransaction = ({
       onClose();
       onSubmit();
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const data = error.response?.data as
-          | { error?: string; message?: string }
-          | string
-          | undefined;
-        const message =
-          (typeof data === "object" && data?.error) ||
-          (typeof data === "object" && data?.message) ||
-          (typeof data === "string" ? data : null) ||
-          error.message;
-        toastError(message);
-      }
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "transaction",
+          fallback:
+            "Gagal membuat transaksi. Periksa kembali data yang dimasukkan.",
+        })
+      );
     } finally {
       setIsSubmitting(false);
     }

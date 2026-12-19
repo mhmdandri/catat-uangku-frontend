@@ -12,6 +12,7 @@ type Props = {
   onSubmitSearch?: () => void;
   onClearSearch?: () => void;
   onOpenAdvancedFilter?: () => void;
+  hasActiveModalFilter?: boolean;
   isDisabled?: boolean;
   isSearchDisabled?: boolean;
   isRefreshing?: boolean;
@@ -25,6 +26,7 @@ export default function FilterCard({
   onSubmitSearch,
   onClearSearch,
   onOpenAdvancedFilter,
+  hasActiveModalFilter = false,
   isDisabled = false,
   isSearchDisabled = false,
   isRefreshing = false,
@@ -101,7 +103,7 @@ export default function FilterCard({
             </Button>
 
             <Button
-              variant="outline"
+              variant={hasActiveModalFilter ? "default" : "outline"}
               onClick={onOpenAdvancedFilter}
               className="h-9 w-full gap-2 sm:w-auto"
               disabled={isDisabled}

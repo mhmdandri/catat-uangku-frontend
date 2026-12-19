@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
   if (!BACKEND_BASE) {
     return NextResponse.json(
-      { error: "BACKEND_BASE belum diset" },
+      { error: "Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi." },
       { status: 500 }
     );
   }
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     });
   } catch {
     return NextResponse.json(
-      { error: "Gagal menghubungi server backend" },
+      { error: "Tidak dapat terhubung ke server. Silakan coba beberapa saat lagi." },
       { status: 502 }
     );
   }

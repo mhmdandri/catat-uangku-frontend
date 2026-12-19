@@ -1,8 +1,8 @@
 "use client";
 import { put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { PasswordChangePayload } from "@/lib/types/profile";
-import axios from "axios";
 import { Eye, EyeOff, LoaderIcon, X } from "lucide-react";
 import React, { useState } from "react";
 
@@ -30,26 +30,16 @@ const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const res: { message: string } = await put(
-        "/users/password",
-        passwordFormData
-      );
-      toastSuccess(res.message);
+      await put<{ message: string }>("/users/password", passwordFormData);
+      toastSuccess("Password berhasil diubah");
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const data = error.response?.data as
-          | { error?: string; message?: string }
-          | string
-          | undefined;
-        const message =
-          (typeof data === "object" && data?.error) ||
-          (typeof data === "object" && data?.message) ||
-          (typeof data === "string" ? data : null) ||
-          "Terjadi kesalahan saat mengubah password.";
-        toastError(message);
-      } else {
-        toastError("Terjadi kesalahan saat mengubah password.");
-      }
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "password-change",
+          fallback:
+            "Gagal mengubah password. Periksa kembali input Anda dan coba lagi.",
+        })
+      );
       return;
     } finally {
       setIsSubmitting(false);
@@ -185,22 +175,22 @@ const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
               </button>
             </div>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3 pt-4">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 w-1/2 rounded-lg border border-border px-4 py-2 text-foreground transition hover:bg-gray-50 dark:hover:bg-white/5"
+              className="flex w-full items-center justify-center rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-gray-50 dark:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex w-1/2 justify-center items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-white transition hover:bg-emerald-700"
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
             >
               {isSubmitting && <LoaderIcon className="h-4 w-4 animate-spin" />}
-              Ubah Password
+              <span>Ubah Password</span>
             </button>
           </div>
         </form>

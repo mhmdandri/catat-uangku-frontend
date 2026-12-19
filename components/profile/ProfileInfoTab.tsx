@@ -73,7 +73,7 @@ const ProfileInfoTab: React.FC<Props> = ({
     );
   }
   return (
-    <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
       <form onSubmit={onSave} className="space-y-6">
         <div className="grid gap-6 md:grid-cols-2">
           <div>
@@ -184,22 +184,22 @@ const ProfileInfoTab: React.FC<Props> = ({
             disabled={isSaving}
           />
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3">
           <button
             type="button"
             onClick={onCancel}
             disabled={isSaving}
-            className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-foreground transition hover:bg-gray-50 dark:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 rounded-lg border border-border px-3 py-2 text-xs sm:text-sm font-medium text-foreground transition hover:bg-gray-50 dark:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4 shrink-0" />
             <span>Batal</span>
           </button>
           <button
             type="submit"
-            className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-white transition hover:bg-emerald-700"
+            className="flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-xs sm:text-sm font-medium text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
             disabled={isSaving}
           >
-            <Save className="h-4 w-4" />
+            <Save className="h-4 w-4 shrink-0" />
             <span>{isSaving ? "Menyimpan..." : "Simpan Perubahan"}</span>
           </button>
         </div>

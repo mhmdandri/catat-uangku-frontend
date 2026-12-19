@@ -3,10 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import axios from "axios";
 import { CheckCircle, Eye, EyeOff, LoaderIcon, Lock } from "lucide-react";
 import { post } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import BackLink from "./BackLink";
 import BrandHeader from "./BrandHeader";
 import IllustrationPanel from "./IllustrationPanel";
@@ -43,7 +43,7 @@ const ResetPasswordForm: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const res = await post<
+      await post<
         { message: string },
         { token: string; new_password: string; confirm_password: string }
       >("/auth/reset-password", {
@@ -51,13 +51,13 @@ const ResetPasswordForm: React.FC = () => {
         new_password: newPassword,
         confirm_password: confirmPassword,
       });
-      toastSuccess(res.message || "Password berhasil direset");
+      toastSuccess("Password berhasil direset");
       setIsSuccess(true);
     } catch (error) {
-      const message = axios.isAxiosError(error)
-        ? (error.response?.data as { error?: string })?.error ??
-          "Gagal mereset password"
-        : "Gagal mereset password";
+      const message = getFriendlyErrorMessage(error, {
+        context: "auth-reset-password",
+        fallback: "Gagal mereset password. Silakan coba lagi.",
+      });
       setErrorMessage(message);
       toastError(message);
     } finally {

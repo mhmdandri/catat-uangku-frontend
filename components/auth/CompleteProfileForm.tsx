@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BProgress } from "@bprogress/core";
 import { Eye, EyeOff, LoaderIcon, Lock, Mail, User } from "lucide-react";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import BackLink from "./BackLink";
 import BrandHeader from "./BrandHeader";
 import IllustrationPanel from "./IllustrationPanel";
@@ -52,9 +53,12 @@ const CompleteProfileForm: React.FC = () => {
         if (!res.ok) {
           if (!cancelled) {
             setSetupError({
-              message:
-                data?.error ??
-                "Sesi pendaftaran Google tidak ditemukan atau telah kedaluwarsa.",
+              message: getFriendlyErrorMessage(data?.error, {
+                context: "auth-google-setup",
+                status: res.status,
+                fallback:
+                  "Sesi pendaftaran Google tidak ditemukan atau telah kedaluwarsa.",
+              }),
               isConflict: res.status === 409,
             });
           }
@@ -129,7 +133,11 @@ const CompleteProfileForm: React.FC = () => {
       };
 
       if (!res.ok) {
-        const message = data?.error ?? "Gagal menyelesaikan pendaftaran akun.";
+        const message = getFriendlyErrorMessage(data?.error, {
+          context: "auth-google-setup",
+          status: res.status,
+          fallback: "Gagal menyelesaikan pendaftaran akun. Silakan coba lagi.",
+        });
         toastError(message);
         BProgress.done();
         submittingRef.current = false;

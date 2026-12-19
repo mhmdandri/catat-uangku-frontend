@@ -13,9 +13,11 @@ import IllustrationPanel from "./IllustrationPanel";
 import IntroText from "./IntroText";
 import SectionDivider from "./SectionDivider";
 import SocialLoginButtons from "./SocialLoginButtons";
-import axios from "axios";
-import { toast } from "react-toastify";
 import { toastError } from "@/lib/toast";
+import {
+  getFriendlyErrorMessage,
+  getFriendlyOAuthErrorMessage,
+} from "@/lib/errorMessages";
 import { LoginPayload, RegisterPayload } from "@/lib/types/auth";
 
 const getSafeRedirectTarget = (rawRedirect: string | null): string => {
@@ -44,7 +46,7 @@ const Login = () => {
 
   useEffect(() => {
     if (!oauthError) return;
-    toastError(oauthError);
+    toastError(getFriendlyOAuthErrorMessage(oauthError));
     const params = new URLSearchParams(searchParams.toString());
     params.delete("error");
     const qs = params.toString();
@@ -168,11 +170,14 @@ const Login = () => {
       BProgress.done();
       submittingRef.current = false;
       setIsSubmitting(false);
-      if (axios.isAxiosError(err)) {
-        toastError(err.response?.data?.error ?? "Login gagal");
-      } else {
-        toast.error("Terjadi kesalahan. Silakan coba lagi.");
-      }
+      toastError(
+        getFriendlyErrorMessage(err, {
+          context: isLogin ? "auth-login" : "auth-register",
+          fallback: isLogin
+            ? "Gagal masuk. Periksa kembali email dan password Anda."
+            : "Pendaftaran gagal. Silakan coba lagi.",
+        })
+      );
     }
   };
   return (

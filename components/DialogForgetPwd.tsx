@@ -1,7 +1,7 @@
 "use client";
 import { post } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
-import axios from "axios";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { CheckCircle, LoaderIcon, Mail } from "lucide-react";
 import React, { useState } from "react";
 interface DialogForgetPwdProps {
@@ -33,14 +33,12 @@ const DialogForgetPwd: React.FC<DialogForgetPwdProps> = ({ open, onClose }) => {
       setResetEmailSent(true);
       toastSuccess("Instruksi reset password telah diproses");
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const message =
-          (error.response?.data as { error?: string })?.error ??
-          "Gagal mengirim reset password";
-        toastError(message);
-      } else {
-        toastError("Gagal mengirim reset password");
-      }
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "auth-forgot-password",
+          fallback: "Gagal mengirim permintaan reset password. Silakan coba lagi.",
+        })
+      );
     } finally {
       setLoading(false);
     }

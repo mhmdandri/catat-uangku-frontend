@@ -1,7 +1,7 @@
 import { get } from "@/lib/axios";
 import { toastError } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { BProgress } from "@bprogress/core";
-import axios from "axios";
 import React, { useRef, useState } from "react";
 
 type SocialLoginButtonsProps = {
@@ -37,15 +37,15 @@ const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
       setIsSubmitting(false);
       toastError("URL login Google tidak tersedia");
     } catch (error) {
-      console.error("Error during Google login:", error);
       BProgress.done();
       submittingRef.current = false;
       setIsSubmitting(false);
-      const message = axios.isAxiosError(error)
-        ? (error.response?.data as { error?: string })?.error ??
-          "Gagal memulai login dengan Google"
-        : "Gagal memulai login dengan Google";
-      toastError(message);
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "auth-oauth",
+          fallback: "Gagal memulai login dengan Google. Silakan coba lagi.",
+        })
+      );
     }
   };
   return (

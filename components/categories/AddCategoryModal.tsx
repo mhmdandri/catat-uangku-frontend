@@ -17,11 +17,11 @@ import CategoryIcon from "@/components/ui/CategoryIcon";
 import { normalizeHexColor } from "@/lib/categoryColor";
 import { post } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import type { Category } from "@/lib/types/category";
 import type { Scope } from "@/lib/types/account";
 import type { TransactionType } from "@/lib/types/transaction";
 import { LoaderIcon } from "lucide-react";
-import axios from "axios";
 
 const DEFAULT_COLOR = "#6B7280";
 const DEFAULT_ICON = "Circle";
@@ -98,13 +98,12 @@ const AddCategoryModal = ({
       onCreated(res.data);
       onClose();
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const message =
-          (error.response?.data as { error?: string })?.error ??
-          error.response?.data?.message ??
-          error.message;
-        toastError(message);
-      }
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "category",
+          fallback: "Gagal membuat kategori. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsSubmitting(false);
     }

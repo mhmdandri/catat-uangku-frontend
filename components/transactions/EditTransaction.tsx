@@ -20,6 +20,7 @@ import axios from "axios";
 import { CategoryPicker } from "../CategoryPicker";
 import { useUser } from "../providers/UserProvider";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import type {
   Transaction,
   TransactionPayload,
@@ -219,7 +220,7 @@ const EditTransaction = ({
     []
   );
 
-  const { categories: filteredCategories, groupCategoryCount } = useMemo(
+  const { categories: filteredCategories } = useMemo(
     () =>
       prepareScopedCategories(categories, {
         type: transactionType,
@@ -229,11 +230,6 @@ const EditTransaction = ({
       }),
     [activeGroupId, activeScope, categories, selectedCategory, transactionType]
   );
-
-  const categoryInitialVisibleCount =
-    activeScope === "group" && groupCategoryCount > 0
-      ? Math.max(isMobile ? 3 : 4, groupCategoryCount)
-      : undefined;
 
   const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;
   const isFormBlocked =
@@ -265,8 +261,8 @@ const EditTransaction = ({
       return (
         <div className="space-y-3">
           <Skeleton className="h-9 w-full" />
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, idx) => (
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
                 className="rounded-lg border border-border bg-background p-2"
@@ -291,7 +287,7 @@ const EditTransaction = ({
         data={filteredCategories}
         type={transactionType}
         onAddNew={handleOpenAddCategory}
-        initialVisibleCount={categoryInitialVisibleCount}
+        initialVisibleCount={3}
       />
     );
   };
@@ -338,13 +334,12 @@ const EditTransaction = ({
       onClose();
       onSubmit();
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const message =
-          (error.response?.data as { error?: string })?.error ??
-          error.response?.data?.message ??
-          error.message;
-        toastError(message);
-      }
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "transaction",
+          fallback: "Gagal memperbarui transaksi. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsSubmitting(false);
     }

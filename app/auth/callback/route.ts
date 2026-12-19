@@ -27,7 +27,14 @@ export async function GET(req: NextRequest) {
   const url = req.nextUrl;
   const origin = getPublicOrigin(req);
   const err = url.searchParams.get("error");
-  if (err) return redirectWithError(origin, err);
+  if (err) {
+    const normalized = err.toLowerCase();
+    const safeCode =
+      normalized.includes("cancel") || normalized.includes("access_denied")
+        ? "access_denied"
+        : "oauth_failed";
+    return redirectWithError(origin, safeCode);
+  }
 
   const mode = url.searchParams.get("mode");
   if (mode === "setup") {

@@ -3,6 +3,7 @@ import React, { useMemo, useState, useEffect, useCallback, useRef } from "react"
 import FilterCard from "@/components/transactions/FilterCard";
 import TransactionTable from "@/components/transactions/TransactionTable";
 import HeaderCards from "./HeaderCard";
+import type { Scope } from "@/lib/types/account";
 import {
   Transaction,
   TransactionListResponse,
@@ -21,7 +22,7 @@ import TransactionDateFilterDialog from "./TransactionDateFilterDialog";
 import { usePageLoadState } from "@/hooks/usePageLoadState";
 import DialogDelete from "../DialogDelete";
 import { toastError, toastSuccess } from "@/lib/toast";
-import axios from "axios";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
 const TRANSACTION_PAGE_SIZE = 5;
 
@@ -47,6 +48,7 @@ export default function TransactionPage({
   const { user, isLoading: isUserLoading } = useUser();
   const activeUserId = user?.data.id ?? initialUserId;
   const [filterType, setFilterType] = useState<"all" | TransactionType>("all");
+  const [filterScope, setFilterScope] = useState<"all" | Scope>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showModalDelete, setShowModalDelete] = useState(false);
@@ -70,6 +72,7 @@ export default function TransactionPage({
   const [dateRange, setDateRange] = useState<DateRange>({});
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
+  const [draftFilterScope, setDraftFilterScope] = useState<"all" | Scope>("all");
   const [isTransactionsRefreshing, setIsTransactionsRefreshing] =
     useState(false);
   const [isTransactionMutating, setIsTransactionMutating] = useState(false);
@@ -81,11 +84,13 @@ export default function TransactionPage({
     dateRange: DateRange;
     page: number;
     filterType: "all" | TransactionType;
+    filterScope: "all" | Scope;
     searchQuery: string;
   }>({
     dateRange: {},
     page: pagination?.page ?? 1,
     filterType: "all",
+    filterScope: "all",
     searchQuery: "",
   });
 
@@ -107,21 +112,24 @@ export default function TransactionPage({
       dateRange,
       page: txPage,
       filterType,
+      filterScope,
       searchQuery,
     };
-  }, [dateRange, filterType, searchQuery, txPage]);
+  }, [dateRange, filterScope, filterType, searchQuery, txPage]);
 
   const buildTxQuery = useCallback(
     (
       range: DateRange,
       page: number,
       type: "all" | TransactionType,
+      scope: "all" | Scope,
       search: string
     ) => {
       const params = new URLSearchParams();
       if (range?.start) params.set("start_date", range.start);
       if (range?.end) params.set("end_date", range.end);
       if (type !== "all") params.set("type", type);
+      if (scope !== "all") params.set("scope", scope);
       const trimmedSearch = search.trim();
       if (trimmedSearch) params.set("q", trimmedSearch);
       params.set("page", String(page));
@@ -153,6 +161,7 @@ export default function TransactionPage({
       range?: DateRange;
       page?: number;
       type?: "all" | TransactionType;
+      scope?: "all" | Scope;
       search?: string;
     }) => {
       if (!activeUserId) {
@@ -166,6 +175,7 @@ export default function TransactionPage({
       const targetRange = overrides?.range ?? current.dateRange;
       const targetPage = overrides?.page ?? current.page;
       const targetType = overrides?.type ?? current.filterType;
+      const targetScope = overrides?.scope ?? current.filterScope;
       const targetSearch = overrides?.search ?? current.searchQuery;
       lastSubmittedSearchRef.current = targetSearch.trim();
 
@@ -178,6 +188,7 @@ export default function TransactionPage({
           targetRange,
           targetPage,
           targetType,
+          targetScope,
           targetSearch
         );
         const res = await get<TransactionListResponse>(
@@ -196,6 +207,7 @@ export default function TransactionPage({
             dateRange: targetRange,
             page: clampedPage,
             filterType: targetType,
+            filterScope: targetScope,
             searchQuery: targetSearch,
           };
           const clampedRes = await get<TransactionListResponse>(
@@ -203,6 +215,7 @@ export default function TransactionPage({
               targetRange,
               clampedPage,
               targetType,
+              targetScope,
               targetSearch
             )}`
           );
@@ -297,8 +310,9 @@ export default function TransactionPage({
   const openFilterModal = useCallback(() => {
     setFilterStartDate(dateRange.start ?? "");
     setFilterEndDate(dateRange.end ?? "");
+    setDraftFilterScope(filterScope);
     setShowFilterModal(true);
-  }, [dateRange.end, dateRange.start]);
+  }, [dateRange.end, dateRange.start, filterScope]);
 
   const handleApplyDateFilter = useCallback(() => {
     cancelPendingSearch();
@@ -306,30 +320,42 @@ export default function TransactionPage({
       start: filterStartDate || undefined,
       end: filterEndDate || undefined,
     };
+    const nextScope = draftFilterScope;
     setDateRange(nextRange);
+    setFilterScope(nextScope);
     setTxPage(1);
     txQueryRef.current = {
       ...txQueryRef.current,
       dateRange: nextRange,
+      filterScope: nextScope,
       page: 1,
     };
     setShowFilterModal(false);
-    void fetchTransactions({ range: nextRange, page: 1 });
-  }, [cancelPendingSearch, fetchTransactions, filterEndDate, filterStartDate]);
+    void fetchTransactions({ range: nextRange, scope: nextScope, page: 1 });
+  }, [
+    cancelPendingSearch,
+    draftFilterScope,
+    fetchTransactions,
+    filterEndDate,
+    filterStartDate,
+  ]);
 
   const handleResetDateFilter = useCallback(() => {
     cancelPendingSearch();
     setFilterStartDate("");
     setFilterEndDate("");
+    setDraftFilterScope("all");
     setDateRange({});
+    setFilterScope("all");
     setTxPage(1);
     txQueryRef.current = {
       ...txQueryRef.current,
       dateRange: {},
+      filterScope: "all",
       page: 1,
     };
     setShowFilterModal(false);
-    void fetchTransactions({ range: {}, page: 1 });
+    void fetchTransactions({ range: {}, scope: "all", page: 1 });
   }, [cancelPendingSearch, fetchTransactions]);
 
   const handleFilterTypeChange = useCallback(
@@ -351,6 +377,8 @@ export default function TransactionPage({
     cancelPendingSearch();
     setSearchQuery("");
     setFilterType("all");
+    setFilterScope("all");
+    setDraftFilterScope("all");
     setFilterStartDate("");
     setFilterEndDate("");
     setDateRange({});
@@ -359,9 +387,16 @@ export default function TransactionPage({
       dateRange: {},
       page: 1,
       filterType: "all",
+      filterScope: "all",
       searchQuery: "",
     };
-    void fetchTransactions({ range: {}, page: 1, type: "all", search: "" });
+    void fetchTransactions({
+      range: {},
+      page: 1,
+      type: "all",
+      scope: "all",
+      search: "",
+    });
   }, [cancelPendingSearch, fetchTransactions]);
 
   const handlePageChange = useCallback(
@@ -424,12 +459,12 @@ export default function TransactionPage({
           toastSuccess("Transaksi berhasil dihapus");
           await fetchTransactions();
         } catch (error) {
-          if (axios.isAxiosError(error)) {
-            const message =
-              (error.response?.data as { error?: string })?.error ??
-              error.message;
-            toastError(message);
-          }
+          toastError(
+            getFriendlyErrorMessage(error, {
+              context: "transaction",
+              fallback: "Gagal menghapus transaksi. Silakan coba lagi.",
+            })
+          );
         }
       });
     },
@@ -460,10 +495,12 @@ export default function TransactionPage({
     itemsLength: transactions.length,
     isRefreshing: isTransactionsRefreshing,
   });
+  const hasActiveModalFilter =
+    filterScope !== "all" || Boolean(dateRange.start || dateRange.end);
   const hasActiveFilter =
     searchQuery.trim().length > 0 ||
     filterType !== "all" ||
-    Boolean(dateRange.start || dateRange.end);
+    hasActiveModalFilter;
 
   return (
     <>
@@ -500,6 +537,8 @@ export default function TransactionPage({
         endDate={filterEndDate}
         onStartDateChange={setFilterStartDate}
         onEndDateChange={setFilterEndDate}
+        scope={draftFilterScope}
+        onScopeChange={setDraftFilterScope}
         onApply={handleApplyDateFilter}
         onReset={handleResetDateFilter}
         isRangeInvalid={isDateRangeInvalid}
@@ -522,6 +561,7 @@ export default function TransactionPage({
             onSubmitSearch={handleSearchSubmit}
             onClearSearch={handleClearSearch}
             onOpenAdvancedFilter={openFilterModal}
+            hasActiveModalFilter={hasActiveModalFilter}
             isDisabled={isPageLoading || isTransactionsRefreshing}
             isSearchDisabled={isPageLoading}
             isRefreshing={isTransactionsRefreshing}

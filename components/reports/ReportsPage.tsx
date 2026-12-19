@@ -1,13 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Calendar,
-  Download,
-  LoaderIcon,
-  User,
-  Users,
-} from "lucide-react";
+import { Calendar, Download, LoaderIcon, User, Users } from "lucide-react";
 import { get } from "@/lib/axios";
 import { useUser } from "@/components/providers/UserProvider";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +35,9 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 const toDateInputValue = (d: Date) =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-function buildPresetDateRange(preset: Exclude<PeriodPreset, "custom">): DateRange {
+function buildPresetDateRange(
+  preset: Exclude<PeriodPreset, "custom">,
+): DateRange {
   const now = new Date();
   switch (preset) {
     case "this_month":
@@ -86,7 +82,9 @@ const PRESET_OPTIONS: Array<{
 export default function ReportsPage() {
   const { user, isLoading: isUserLoading } = useUser();
 
-  const [reportData, setReportData] = useState<FinancialReportData | null>(null);
+  const [reportData, setReportData] = useState<FinancialReportData | null>(
+    null,
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -97,7 +95,9 @@ export default function ReportsPage() {
   const [draftStartDate, setDraftStartDate] = useState("");
   const [draftEndDate, setDraftEndDate] = useState("");
 
-  const [activeScope, setActiveScope] = useState<"personal" | "group">("personal");
+  const [activeScope, setActiveScope] = useState<"personal" | "group">(
+    "personal",
+  );
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const hasLoadedInitialRef = useRef(false);
 
@@ -124,7 +124,7 @@ export default function ReportsPage() {
         if (range.end) params.set("end_date", range.end);
 
         const res = await get<FinancialReportResponse>(
-          `/reports/financial?${params.toString()}`
+          `/reports/financial?${params.toString()}`,
         );
         const data = res.data ?? null;
         setReportData(data);
@@ -134,7 +134,8 @@ export default function ReportsPage() {
           const hasGroups = data.groups.length > 0;
           setActiveScope((prev) => {
             if (prev === "group" && !hasGroups) return "personal";
-            if (prev === "personal" && !hasPersonal && hasGroups) return "group";
+            if (prev === "personal" && !hasPersonal && hasGroups)
+              return "group";
             return prev;
           });
           setSelectedGroupId((prev) => {
@@ -152,7 +153,7 @@ export default function ReportsPage() {
         setIsRefreshing(false);
       }
     },
-    [isUserLoading, user?.data?.id]
+    [isUserLoading, user?.data?.id],
   );
 
   useEffect(() => {
@@ -205,15 +206,18 @@ export default function ReportsPage() {
   };
 
   const hasPersonalReport = Boolean(reportData?.personal);
-  const groupReports = useMemo(() => reportData?.groups ?? [], [reportData?.groups]);
+  const groupReports = useMemo(
+    () => reportData?.groups ?? [],
+    [reportData?.groups],
+  );
   const hasGroupReports = groupReports.length > 0;
   const showDualScopeTabs = hasPersonalReport && hasGroupReports;
 
   const effectiveScope: "personal" | "group" = showDualScopeTabs
     ? activeScope
     : hasGroupReports && !hasPersonalReport
-    ? "group"
-    : "personal";
+      ? "group"
+      : "personal";
 
   const activeGroupReport = useMemo(() => {
     if (!hasGroupReports) return null;
@@ -389,21 +393,26 @@ export default function ReportsPage() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <User className="h-4 w-4" />
-                  Laporan Pribadi
+                  <User className="h-4 w-4 shrink-0" />
+                  <span>Pribadi</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveScope("group")}
-                  className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  className={`relative flex items-center justify-center rounded-lg px-9 py-2 text-sm font-medium transition sm:pl-4 sm:pr-10 ${
                     effectiveScope === "group"
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Users className="h-4 w-4" />
-                  Laporan Grup
-                  <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+                  <span className="inline-flex items-center gap-2">
+                    <Users className="h-4 w-4 shrink-0" />
+                    <span>Grup</span>
+                  </span>
+                  <Badge
+                    variant="secondary"
+                    className="absolute right-2 top-1/2 h-5 min-w-5 -translate-y-1/2 px-1.5 py-0 text-[11px] leading-none tabular-nums"
+                  >
                     {groupReports.length}
                   </Badge>
                 </button>
@@ -449,7 +458,8 @@ export default function ReportsPage() {
 
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                       {groupReports.map((g) => {
-                        const isSelected = activeGroupReport?.group_id === g.group_id;
+                        const isSelected =
+                          activeGroupReport?.group_id === g.group_id;
                         return (
                           <button
                             key={g.group_id}
@@ -465,7 +475,10 @@ export default function ReportsPage() {
                               <span className="truncate text-sm font-semibold text-foreground">
                                 {g.group_name}
                               </span>
-                              <Badge variant="outline" className="shrink-0 text-[10px]">
+                              <Badge
+                                variant="outline"
+                                className="shrink-0 text-[10px]"
+                              >
                                 {g.member_count} anggota
                               </Badge>
                             </div>
@@ -476,7 +489,7 @@ export default function ReportsPage() {
                               <span className="font-semibold tabular-nums text-foreground">
                                 {formatMoney(
                                   g.summary.total_balance,
-                                  g.summary.currency
+                                  g.summary.currency,
                                 )}
                               </span>
                             </div>
@@ -485,14 +498,14 @@ export default function ReportsPage() {
                                 +
                                 {formatMoney(
                                   g.summary.total_income,
-                                  g.summary.currency
+                                  g.summary.currency,
                                 )}
                               </span>
                               <span className="tabular-nums text-red-600 dark:text-red-400">
                                 -
                                 {formatMoney(
                                   g.summary.total_expense,
-                                  g.summary.currency
+                                  g.summary.currency,
                                 )}
                               </span>
                             </div>

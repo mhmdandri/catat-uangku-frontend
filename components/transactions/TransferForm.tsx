@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import { ArrowRightLeft, LoaderIcon } from "lucide-react";
 import { get, post } from "@/lib/axios";
 import { formatMoney } from "@/lib/accountHelpers";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import type { Account, AccountListResponse } from "@/lib/types/account";
 import type { Category } from "@/lib/types/category";
 import type { Group, GroupListResponse } from "@/lib/types/group";
@@ -90,24 +90,6 @@ const findDefaultTransferCategory = (
   return transferMatches.find((cat) => !cat.group_id && !cat.owner_user_id);
 };
 
-const mapTransferErrorMessage = (rawMessage: string): string => {
-  const lower = rawMessage.toLowerCase();
-  if (lower.includes("kategori") || lower.includes("category")) {
-    return "Kategori tidak dapat digunakan untuk transfer ini";
-  }
-  if (
-    lower.includes("akses") ||
-    lower.includes("forbidden") ||
-    lower.includes("member")
-  ) {
-    return "Anda tidak memiliki akses ke akun grup ini";
-  }
-  if (lower.includes("tidak aktif")) {
-    return "Akun tidak aktif";
-  }
-  return rawMessage || "Gagal melakukan transfer";
-};
-
 const TransferForm: React.FC<TransferFormProps> = ({
   isOpen,
   onClose,
@@ -169,11 +151,12 @@ const TransferForm: React.FC<TransferFormProps> = ({
       setCategories(catRes.data ?? []);
       setGroups(grpRes.data ?? []);
     } catch (error) {
-      const message = axios.isAxiosError(error)
-        ? (error.response?.data as { error?: string })?.error ??
-          "Gagal memuat data akun dan kategori"
-        : "Gagal memuat data akun dan kategori";
-      setLoadError(message);
+      setLoadError(
+        getFriendlyErrorMessage(error, {
+          context: "transfer",
+          fallback: "Gagal memuat data rekening dan kategori. Silakan coba lagi.",
+        })
+      );
     } finally {
       setIsLoadingData(false);
     }
@@ -294,14 +277,10 @@ const TransferForm: React.FC<TransferFormProps> = ({
       onClose();
       onSuccess?.();
     } catch (error) {
-      const rawMessage = axios.isAxiosError(error)
-        ? (error.response?.data as { error?: string; message?: string })
-            ?.error ||
-          (error.response?.data as { error?: string; message?: string })
-            ?.message ||
-          error.message
-        : "Gagal melakukan transfer";
-      const friendly = mapTransferErrorMessage(rawMessage);
+      const friendly = getFriendlyErrorMessage(error, {
+        context: "transfer",
+        fallback: "Gagal melakukan transfer. Silakan coba lagi.",
+      });
       setSubmitError(friendly);
       toastError(friendly);
     } finally {
