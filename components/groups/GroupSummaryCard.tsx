@@ -15,7 +15,7 @@ export default function GroupSummaryCards({
   isLoading = false,
 }: Props) {
   return (
-    <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="hidden gap-4 sm:gap-6 md:grid md:grid-cols-2 lg:grid-cols-3">
       <TitleCard
         title="Total Grup"
         total={totalGroups}
