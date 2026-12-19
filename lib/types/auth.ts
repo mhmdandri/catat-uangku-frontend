@@ -3,6 +3,7 @@ export type RegisterPayload = {
   email: string;
   password: string;
   confirmPassword: string;
+  turnstile_token?: string;
 };
 export type LoginPayload = {
   email: string;

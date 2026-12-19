@@ -16,6 +16,8 @@ interface AuthFormProps {
   errorMessage?: string;
   remember: boolean;
   setRemember: React.Dispatch<React.SetStateAction<boolean>>;
+  beforeSubmit?: React.ReactNode;
+  submitDisabled?: boolean;
 }
 
 const triggerFormSubmit = (form: HTMLFormElement | null) => {
@@ -42,6 +44,8 @@ const AuthForm: React.FC<AuthFormProps> = ({
   errorMessage,
   remember,
   setRemember,
+  beforeSubmit,
+  submitDisabled = false,
 }) => {
   const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
     if (
@@ -238,9 +242,11 @@ const AuthForm: React.FC<AuthFormProps> = ({
         </div>
       )}
 
+      {beforeSubmit}
+
       <button
         type="submit"
-        disabled={isLoading}
+        disabled={isLoading || submitDisabled}
         className="w-full rounded-lg bg-emerald-600 py-3 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isLoading

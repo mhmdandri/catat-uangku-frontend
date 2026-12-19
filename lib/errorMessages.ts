@@ -107,6 +107,12 @@ function matchContextMessage(
 
     case "auth-register": {
       if (
+        status === 403 ||
+        includesAny(lowerRaw, ["verifikasi keamanan", "turnstile"])
+      ) {
+        return "Verifikasi keamanan gagal. Silakan selesaikan verifikasi lalu coba lagi.";
+      }
+      if (
         status === 409 ||
         includesAny(lowerRaw, [
           "already",

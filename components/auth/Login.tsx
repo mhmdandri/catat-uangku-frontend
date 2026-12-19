@@ -13,6 +13,10 @@ import IllustrationPanel from "./IllustrationPanel";
 import IntroText from "./IntroText";
 import SectionDivider from "./SectionDivider";
 import SocialLoginButtons from "./SocialLoginButtons";
+import TurnstileWidget, {
+  TURNSTILE_SITE_KEY,
+  type TurnstileWidgetHandle,
+} from "./TurnstileWidget";
 import { toastError } from "@/lib/toast";
 import {
   getFriendlyErrorMessage,
@@ -63,6 +67,8 @@ const Login = () => {
   const [showForgetPassword, setShowForgetPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [remember, setRemember] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const [formData, setFormData] = useState<RegisterPayload>({
     email: "",
     password: "",
@@ -138,6 +144,10 @@ const Login = () => {
         setErrorMessage("Password minimal 6 karakter");
         return;
       }
+      if (TURNSTILE_SITE_KEY && !turnstileToken) {
+        setErrorMessage("Selesaikan verifikasi keamanan terlebih dahulu");
+        return;
+      }
     }
 
     submittingRef.current = true;
@@ -158,7 +168,12 @@ const Login = () => {
         );
         return;
       }
-      const payload: RegisterPayload = { ...formData };
+      const payload: RegisterPayload = {
+        ...formData,
+        turnstile_token: turnstileToken,
+      };
+      // Token Turnstile hanya berlaku sekali; reset widget setiap submit.
+      turnstileRef.current?.reset();
       await post("/auth/register", payload);
       setRegisteredEmail(payload.email);
       setMode("login");
@@ -213,6 +228,18 @@ const Login = () => {
                 errorMessage={errorMessage}
                 remember={remember}
                 setRemember={setRemember}
+                submitDisabled={
+                  !isLogin && Boolean(TURNSTILE_SITE_KEY) && !turnstileToken
+                }
+                beforeSubmit={
+                  !isLogin ? (
+                    <TurnstileWidget
+                      ref={turnstileRef}
+                      action="signup"
+                      onToken={setTurnstileToken}
+                    />
+                  ) : null
+                }
               />
               <SectionDivider />
               <SocialLoginButtons remember={remember} disabled={isBusy} />
