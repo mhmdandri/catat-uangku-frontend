@@ -2,8 +2,9 @@ import { proxyJson } from "../_lib/proxy";
 import { NextRequest } from "next/server";
 
 export async function GET(req: NextRequest) {
+  const query = req.nextUrl.search;
   return proxyJson(req, {
-    path: "/categories",
+    path: `/categories${query}`,
   });
 }
 

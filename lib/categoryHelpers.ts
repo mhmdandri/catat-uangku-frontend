@@ -1,0 +1,57 @@
+import type { Scope } from "@/lib/types/account";
+import type { Category } from "@/lib/types/category";
+import type { TransactionType } from "@/lib/types/transaction";
+
+export function prepareScopedCategories(
+  categories: Category[],
+  options: {
+    type: TransactionType;
+    scope: Scope;
+    groupId?: string | null;
+    selectedCategory?: Category;
+  }
+): { categories: Category[]; groupCategoryCount: number } {
+  const { type, scope, groupId, selectedCategory } = options;
+  const isGroupScope = scope === "group" && Boolean(groupId);
+
+  const scoped = categories.filter((cat) => {
+    if (cat.type !== type) return false;
+    if (isGroupScope) {
+      return cat.group_id === groupId || !cat.group_id;
+    }
+    return !cat.group_id;
+  });
+
+  const deduped: Category[] = [];
+  const seen = new Set<string>();
+  for (const cat of scoped) {
+    if (seen.has(cat.id)) continue;
+    seen.add(cat.id);
+    deduped.push(cat);
+  }
+
+  if (
+    selectedCategory &&
+    selectedCategory.type === type &&
+    !seen.has(selectedCategory.id)
+  ) {
+    deduped.unshift(selectedCategory);
+  }
+
+  const getPriority = (cat: Category): number => {
+    if (isGroupScope) {
+      if (cat.group_id === groupId) return 0;
+      if (cat.owner_user_id) return 1;
+      return 2;
+    }
+    if (cat.owner_user_id) return 0;
+    return 1;
+  };
+
+  const sorted = [...deduped].sort((a, b) => getPriority(a) - getPriority(b));
+  const groupCategoryCount = isGroupScope
+    ? sorted.filter((cat) => cat.group_id === groupId).length
+    : 0;
+
+  return { categories: sorted, groupCategoryCount };
+}

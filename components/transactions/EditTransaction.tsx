@@ -26,6 +26,7 @@ import type {
   TransactionType,
 } from "@/lib/types/transaction";
 import type { Category } from "@/lib/types/category";
+import { prepareScopedCategories } from "@/lib/categoryHelpers";
 import type { Account, AccountListResponse } from "@/lib/types/account";
 import ExpenseForm from "./ExpenseForm";
 import IncomeForm from "./IncomeForm";
@@ -93,11 +94,18 @@ const EditTransaction = ({
     return accounts.filter((account) => account.scope === "personal");
   }, [accounts, formData.scope, groupId, transaction]);
 
+  const activeScope = transaction?.scope ?? formData.scope;
+  const activeGroupId = transaction?.group_id ?? groupId;
+
   const fetchCategories = useCallback(async () => {
     setIsCategoriesLoading(true);
     setCategoriesError(null);
     try {
-      const res = await get<{ data: Category[] }>("/categories");
+      const qs =
+        activeScope === "group" && activeGroupId
+          ? `?group_id=${encodeURIComponent(activeGroupId)}`
+          : "";
+      const res = await get<{ data: Category[] }>(`/categories${qs}`);
       setCategories(res.data ?? []);
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -108,7 +116,7 @@ const EditTransaction = ({
     } finally {
       setIsCategoriesLoading(false);
     }
-  }, []);
+  }, [activeGroupId, activeScope]);
 
   const fetchAccounts = useCallback(async () => {
     if (isUserLoading) {
@@ -200,24 +208,32 @@ const EditTransaction = ({
 
   const handleCategoryCreated = useCallback(
     (category: Category) => {
-      setCategories((prev) => [category, ...prev]);
+      setCategories((prev) => [
+        category,
+        ...prev.filter((item) => item.id !== category.id),
+      ]);
       setSelectedCategory(category);
       setTransactionType(category.type);
       setShowAddCategory(false);
     },
-    [setCategories]
+    []
   );
 
-  const filteredCategories = useMemo(() => {
-    const byType = categories.filter((cat) => cat.type === transactionType);
-    if (
-      selectedCategory &&
-      !byType.some((cat) => cat.id === selectedCategory.id)
-    ) {
-      return [selectedCategory, ...byType];
-    }
-    return byType;
-  }, [categories, selectedCategory, transactionType]);
+  const { categories: filteredCategories, groupCategoryCount } = useMemo(
+    () =>
+      prepareScopedCategories(categories, {
+        type: transactionType,
+        scope: activeScope,
+        groupId: activeGroupId,
+        selectedCategory,
+      }),
+    [activeGroupId, activeScope, categories, selectedCategory, transactionType]
+  );
+
+  const categoryInitialVisibleCount =
+    activeScope === "group" && groupCategoryCount > 0
+      ? Math.max(isMobile ? 3 : 4, groupCategoryCount)
+      : undefined;
 
   const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;
   const isFormBlocked =
@@ -275,6 +291,7 @@ const EditTransaction = ({
         data={filteredCategories}
         type={transactionType}
         onAddNew={handleOpenAddCategory}
+        initialVisibleCount={categoryInitialVisibleCount}
       />
     );
   };
@@ -340,8 +357,8 @@ const EditTransaction = ({
         onClose={() => setShowAddCategory(false)}
         onCreated={handleCategoryCreated}
         defaultType={transactionType}
-        scope={formData.scope}
-        groupId={groupId}
+        scope={activeScope}
+        groupId={activeGroupId}
       />
       <Sheet
         open={open}
