@@ -102,14 +102,16 @@ export default function DashboardPage() {
     {
       title: "Pemasukan",
       total: currentMonth.total_income,
-      icon: <TrendingUp className="h-5 w-5 text-emerald-600" />,
+      icon: (
+        <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+      ),
       variant: "income",
       currency: primaryCurrency,
     },
     {
       title: "Pengeluaran",
       total: currentMonth.total_expense,
-      icon: <TrendingDown className="h-5 w-5 text-red-600" />,
+      icon: <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />,
       variant: "expense",
       currency: primaryCurrency,
     },

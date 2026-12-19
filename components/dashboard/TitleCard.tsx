@@ -9,6 +9,7 @@ interface TitleCardProps {
   icon: React.ReactNode;
   variant?: "primary" | "neutral" | "income" | "expense";
   currency?: string;
+  format?: "currency" | "number";
   subtitle?: string;
   isLoading?: boolean;
   compactMobile?: boolean;
@@ -21,6 +22,7 @@ const TitleCard = ({
   icon,
   variant = "primary",
   currency = "IDR",
+  format = "currency",
   subtitle,
   isLoading = false,
   compactMobile = false,
@@ -89,7 +91,9 @@ const TitleCard = ({
               : "text-2xl sm:text-3xl"
           )}
         >
-          {formatMoney(total, currency)}
+          {format === "number"
+            ? (total ?? 0).toLocaleString("id-ID")
+            : formatMoney(total, currency)}
         </p>
       )}
 

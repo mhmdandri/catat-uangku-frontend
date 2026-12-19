@@ -794,15 +794,14 @@ export default function GroupDetailView({ groupId }: Props) {
 
       <div className="space-y-4 sm:space-y-6">
         {/* Summary Cards */}
-        <div className="grid gap-3 sm:gap-6 grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           <TitleCard
             title="Saldo Rekening Grup"
             total={totalGroupBalance}
-            icon={<Wallet className="h-5 w-5 text-muted-foreground" />}
-            variant="neutral"
+            icon={<Wallet className="h-5 w-5 opacity-75" />}
+            variant="primary"
             currency={primaryCurrency}
             subtitle={`${groupAccounts.length} rekening bersama`}
-            className="col-span-2 lg:col-span-1"
           />
 
           <TitleCard
@@ -814,7 +813,6 @@ export default function GroupDetailView({ groupId }: Props) {
             variant="income"
             currency={primaryCurrency}
             subtitle="Periode terpilih"
-            compactMobile
           />
 
           <TitleCard
@@ -826,7 +824,6 @@ export default function GroupDetailView({ groupId }: Props) {
             variant="expense"
             currency={primaryCurrency}
             subtitle="Periode terpilih"
-            compactMobile
           />
         </div>
 

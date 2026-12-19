@@ -1,18 +1,28 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-function SummaryStatCardSkeleton() {
+function SummaryStatCardSkeleton({ primary = false }: { primary?: boolean }) {
   return (
-    <Card className="shadow-sm">
-      <CardContent className="p-5 sm:p-6">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-5 w-5 rounded" />
-        </div>
-        <Skeleton className="h-8 w-24 sm:w-32" />
-        <Skeleton className="mt-2 h-3 w-20" />
-      </CardContent>
-    </Card>
+    <div
+      className={
+        primary
+          ? "rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-700 p-4 sm:p-6 shadow-sm"
+          : "rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm"
+      }
+    >
+      <div className="mb-2 flex items-center justify-between gap-1.5">
+        <Skeleton className={primary ? "h-4 w-28 bg-white/25" : "h-4 w-28"} />
+        <Skeleton
+          className={
+            primary ? "h-5 w-5 rounded bg-white/25" : "h-5 w-5 rounded"
+          }
+        />
+      </div>
+      <Skeleton className={primary ? "h-8 w-40 bg-white/25" : "h-8 w-40"} />
+      <Skeleton
+        className={primary ? "mt-2 h-3 w-20 bg-white/25" : "mt-2 h-3 w-20"}
+      />
+    </div>
   );
 }
 
@@ -20,9 +30,9 @@ function SummaryStatCardSkeleton() {
 export function GroupListSkeleton() {
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="hidden gap-4 sm:gap-6 md:grid md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((idx) => (
-          <SummaryStatCardSkeleton key={idx} />
+          <SummaryStatCardSkeleton key={idx} primary={idx === 0} />
         ))}
       </div>
 
@@ -84,27 +94,9 @@ export function GroupListSkeleton() {
 export function GroupDetailSkeleton() {
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="grid gap-3 sm:gap-6 grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((idx) => (
-          <div
-            key={idx}
-            className={`rounded-xl border border-border bg-card shadow-sm ${
-              idx === 0 ? "col-span-2 p-4 sm:p-6 lg:col-span-1" : "p-3.5 sm:p-6"
-            }`}
-          >
-            <div className="mb-2 flex items-center justify-between gap-1.5">
-              <Skeleton className="h-4 w-24 sm:w-28" />
-              <Skeleton className="h-4 w-4 sm:h-5 sm:w-5 rounded" />
-            </div>
-            <Skeleton
-              className={
-                idx === 0
-                  ? "h-8 w-40"
-                  : "h-6 sm:h-8 w-full max-w-28 sm:max-w-40"
-              }
-            />
-            <Skeleton className="mt-1.5 h-3 w-20" />
-          </div>
+          <SummaryStatCardSkeleton key={idx} primary={idx === 0} />
         ))}
       </div>
 

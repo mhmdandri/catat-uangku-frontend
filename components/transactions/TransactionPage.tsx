@@ -506,7 +506,7 @@ export default function TransactionPage({
         isRefreshing={isTransactionsRefreshing}
       />
       <main className="flex-1 overflow-y-auto">
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           <HeaderCards
             totalCount={totalCount}
             totalIncome={totalIncome}
