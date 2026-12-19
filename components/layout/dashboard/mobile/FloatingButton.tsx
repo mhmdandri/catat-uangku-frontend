@@ -3,14 +3,12 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useModalStore } from "@/store/useModalStore";
-import { useDeviceStore } from "@/store/useDeviceStore";
 import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { getTransactionFloatingOptions } from "@/lib/floatingMenuOptions";
 
 export function FloatingButton() {
   const pathname = usePathname();
   const { openModal } = useModalStore();
-  const isMobile = useDeviceStore((state) => state.isMobile);
   const [openPathname, setOpenPathname] = useState<string | null>(null);
 
   const isTransactionMenuPage = pathname.startsWith("/dashboard/transactions");
@@ -23,7 +21,7 @@ export function FloatingButton() {
     pathname.startsWith("/dashboard/goals") ||
     pathname === "/dashboard/groups";
 
-  if (!showFab || !isMobile) return null;
+  if (!showFab) return null;
 
   const transactionOptions = isTransactionMenuPage
     ? getTransactionFloatingOptions({

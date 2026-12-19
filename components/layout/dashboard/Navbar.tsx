@@ -8,7 +8,9 @@ import {
   EyeOff,
   Link2,
   LucideIcon,
+  Pencil,
   Plus,
+  Trash2,
 } from "lucide-react";
 import { Skeleton } from "../../ui/skeleton";
 import { Button } from "../../ui/button";
@@ -35,6 +37,7 @@ type ActionConfig = {
   icon: LucideIcon;
   variant?: ActionVariant;
   mobileVisible?: boolean;
+  compactOnLg?: boolean;
 };
 
 type PageConfig = {
@@ -189,6 +192,34 @@ export function Navbar({
           title: activeGroupHeader?.name ?? "Detail Grup",
           description: "Kelola transaksi, rekening, dan anggota grup",
           actions: [
+            ...(activeGroupHeader?.onEditGroup
+              ? [
+                  {
+                    id: "edit-group",
+                    label: "Edit Grup",
+                    icon: Pencil,
+                    variant: "outline" as const,
+                    compactOnLg: true,
+                  },
+                ]
+              : []),
+            ...(activeGroupHeader?.onDeleteGroup
+              ? [
+                  {
+                    id: "delete-group",
+                    label: "Hapus Grup",
+                    icon: Trash2,
+                    variant: "danger" as const,
+                    compactOnLg: true,
+                  },
+                ]
+              : []),
+            {
+              id: "transfer",
+              label: "Transfer",
+              icon: ArrowRightLeft,
+              variant: "outline",
+            },
             {
               id: "add-transaction",
               label: "Tambah Transaksi",
@@ -244,6 +275,12 @@ export function Navbar({
         break;
       case "join-group":
         openModal("joinGroup");
+        break;
+      case "edit-group":
+        activeGroupHeader?.onEditGroup?.();
+        break;
+      case "delete-group":
+        activeGroupHeader?.onDeleteGroup?.();
         break;
       case "edit-profile":
         router.push("/dashboard/profile?edit=true");
@@ -321,10 +358,22 @@ export function Navbar({
                         : "hidden lg:inline-flex"
                     } items-center justify-center gap-1.5 rounded-full transition ${
                       variantClass[action.variant ?? "primary"]
-                    } h-10 w-10 p-0 md:w-auto md:px-3.5 md:py-2 lg:px-4`}
+                    } ${
+                      action.compactOnLg
+                        ? "h-10 w-10 p-0 xl:w-auto xl:px-3.5 xl:py-2"
+                        : "h-10 w-10 p-0 md:w-auto md:px-3.5 md:py-2 lg:px-4"
+                    }`}
                   >
                     <action.icon className="h-4 w-4 shrink-0" />
-                    <span className="hidden md:inline">{action.label}</span>
+                    <span
+                      className={
+                        action.compactOnLg
+                          ? "hidden xl:inline"
+                          : "hidden md:inline"
+                      }
+                    >
+                      {action.label}
+                    </span>
                   </Button>
                 ))}
               </div>

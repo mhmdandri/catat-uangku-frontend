@@ -41,13 +41,12 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   showAddNew = true,
   onAddNew,
   initialVisibleCount,
-  step = 12,
 }) => {
   const { isMobile } = useDeviceStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch] = useState(true);
-  initialVisibleCount = isMobile ? 3 : 4;
-  const [visibleCount, setVisibleCount] = useState(initialVisibleCount);
+  const resolvedInitialVisibleCount = initialVisibleCount ?? (isMobile ? 3 : 4);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const filteredCategories = useMemo(() => {
     return categories.filter((cat) =>
@@ -56,16 +55,23 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   }, [categories, searchQuery]);
 
   const isSearching = searchQuery.trim().length > 0;
+  const hasMoreCategories =
+    !isSearching && filteredCategories.length > resolvedInitialVisibleCount;
 
   const visibleCategories = useMemo(() => {
-    if (isSearching) return filteredCategories;
-    return filteredCategories.slice(0, visibleCount);
-  }, [filteredCategories, visibleCount, isSearching]);
+    if (isSearching || isExpanded) return filteredCategories;
+    return filteredCategories.slice(0, resolvedInitialVisibleCount);
+  }, [
+    filteredCategories,
+    isExpanded,
+    isSearching,
+    resolvedInitialVisibleCount,
+  ]);
 
-  const canShowMore = !isSearching && visibleCount < filteredCategories.length;
-  const canShowLess = !isSearching && visibleCount > initialVisibleCount;
+  const canShowMore = hasMoreCategories && !isExpanded;
+  const canShowLess = hasMoreCategories && isExpanded;
   const shouldShowAdd =
-    showAddNew && !!onAddNew && (canShowLess || !canShowMore);
+    showAddNew && !!onAddNew && (isSearching || isExpanded || !hasMoreCategories);
 
   return (
     <div className="space-y-3">
@@ -79,7 +85,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
             onChange={(e) => {
               setSearchQuery(e.target.value);
               if (e.target.value.trim().length === 0) {
-                setVisibleCount(initialVisibleCount);
+                setIsExpanded(false);
               }
             }}
             placeholder="Cari kategori..."
@@ -89,7 +95,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
             <button
               onClick={() => {
                 setSearchQuery("");
-                setVisibleCount(initialVisibleCount);
+                setIsExpanded(false);
               }}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
               type="button"
@@ -99,7 +105,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
           )}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 md:grid-cols-4">
         {visibleCategories.map((category) => {
           const isSelected = selectedCategory?.id === category.id;
           const iconColor = getContrastColor(category.color) ?? category.color;
@@ -167,20 +173,18 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
 
       {(canShowMore || canShowLess) && (
         <div className="flex items-center justify-center gap-2">
-          {canShowMore && (
+          {canShowMore ? (
             <button
               type="button"
-              onClick={() => setVisibleCount((c) => c + step)}
+              onClick={() => setIsExpanded(true)}
               className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
             >
               lebih banyak <ChevronDown className="h-4 w-4" />
             </button>
-          )}
-
-          {canShowLess && (
+          ) : (
             <button
               type="button"
-              onClick={() => setVisibleCount(initialVisibleCount)}
+              onClick={() => setIsExpanded(false)}
               className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
             >
               lebih sedikit <ChevronUp className="h-4 w-4" />

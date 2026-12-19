@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useDeviceStore } from "@/store/useDeviceStore";
 
 export type FloatingActionMenuOption = {
   id: string;
@@ -39,6 +40,14 @@ export function FloatingActionMenu({
   disabled = false,
   containerClassName,
 }: Props) {
+  const isDesktop = useDeviceStore((state) => state.isDesktop);
+
+  useEffect(() => {
+    if (open && isDesktop) {
+      onOpenChange(false);
+    }
+  }, [open, isDesktop, onOpenChange]);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -65,7 +74,7 @@ export function FloatingActionMenu({
     <>
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px]"
+          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] lg:hidden"
           onClick={() => onOpenChange(false)}
           aria-hidden="true"
         />
@@ -73,7 +82,7 @@ export function FloatingActionMenu({
 
       <div
         className={cn(
-          "fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2.5",
+          "fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2.5 lg:hidden",
           containerClassName
         )}
       >

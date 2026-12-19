@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CreditCard,
   Pencil,
+  Plus,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -209,6 +210,10 @@ export default function GroupDetailView({ groupId }: Props) {
         name: group.name,
         type: group.type,
         role: myRole,
+        onEditGroup: isAdmin ? () => setOpenEditGroup(true) : undefined,
+        onDeleteGroup: isOwner
+          ? () => setConfirmDialog({ kind: "deleteGroup" })
+          : undefined,
       });
     } else if (!isInitialLoading && !isUserLoading && fetchError) {
       setGroupHeaderError();
@@ -216,7 +221,9 @@ export default function GroupDetailView({ groupId }: Props) {
   }, [
     fetchError,
     group,
+    isAdmin,
     isInitialLoading,
+    isOwner,
     isUserLoading,
     myRole,
     setGroupHeader,
@@ -785,7 +792,7 @@ export default function GroupDetailView({ groupId }: Props) {
         isLoading={isMutating}
       />
 
-      <div className="space-y-4 sm:space-y-6 lg:pb-20">
+      <div className="space-y-4 sm:space-y-6">
         {/* Summary Cards */}
         <div className="grid gap-3 sm:gap-6 grid-cols-2 lg:grid-cols-3">
           <TitleCard
@@ -826,11 +833,24 @@ export default function GroupDetailView({ groupId }: Props) {
         {/* Group Shared Accounts & Expense Donut Chart */}
         <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
           <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
-            <div className="mb-3 sm:mb-4 flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-emerald-600" />
-              <h3 className="text-base sm:text-lg text-foreground">
-                Rekening Grup
-              </h3>
+            <div className="mb-3 sm:mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-emerald-600" />
+                <h3 className="text-base sm:text-lg text-foreground">
+                  Rekening Grup
+                </h3>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setOpenAddAccount(true)}
+                disabled={isMutating}
+                className="hidden lg:inline-flex gap-1.5"
+              >
+                <Plus className="h-4 w-4" />
+                Tambah Rekening
+              </Button>
             </div>
 
             {groupAccounts.length === 0 ? (
@@ -941,7 +961,6 @@ export default function GroupDetailView({ groupId }: Props) {
         mainAriaLabel="Menu aksi grup"
         closeAriaLabel="Tutup menu aksi grup"
         disabled={isMutating}
-        containerClassName="lg:right-6 lg:bottom-6"
       />
     </>
   );

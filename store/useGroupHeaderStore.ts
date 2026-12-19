@@ -6,6 +6,8 @@ export type GroupHeaderInfo = {
   name: string;
   type: string;
   role?: GroupRole;
+  onEditGroup?: () => void;
+  onDeleteGroup?: () => void;
 };
 
 type GroupHeaderState = {
