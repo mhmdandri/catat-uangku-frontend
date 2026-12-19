@@ -1,4 +1,4 @@
-import { Filter, LoaderIcon, Search } from "lucide-react";
+import { Filter, LoaderIcon, Search, X } from "lucide-react";
 import { Card, CardContent } from "../ui/card";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
@@ -9,8 +9,11 @@ type Props = {
   onChangeFilter: (v: "all" | TransactionType) => void;
   searchQuery: string;
   onChangeSearch: (v: string) => void;
+  onSubmitSearch?: () => void;
+  onClearSearch?: () => void;
   onOpenAdvancedFilter?: () => void;
   isDisabled?: boolean;
+  isSearchDisabled?: boolean;
   isRefreshing?: boolean;
 };
 
@@ -19,23 +22,56 @@ export default function FilterCard({
   onChangeFilter,
   searchQuery,
   onChangeSearch,
+  onSubmitSearch,
+  onClearSearch,
   onOpenAdvancedFilter,
   isDisabled = false,
+  isSearchDisabled = false,
   isRefreshing = false,
 }: Props) {
+  const handleClear = () => {
+    if (onClearSearch) {
+      onClearSearch();
+      return;
+    }
+    onChangeSearch("");
+  };
+
   return (
     <Card className="shadow-sm">
       <CardContent>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-md">
-            <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              type="text"
+              enterKeyHint="search"
               value={searchQuery}
               onChange={(e) => onChangeSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onSubmitSearch?.();
+                }
+              }}
               placeholder="Cari transaksi..."
-              className="pl-10"
-              disabled={isDisabled}
+              aria-label="Cari transaksi"
+              className={searchQuery || isRefreshing ? "pl-10 pr-9" : "pl-10"}
+              disabled={isSearchDisabled}
             />
+            {isRefreshing ? (
+              <LoaderIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            ) : searchQuery ? (
+              <button
+                type="button"
+                onClick={handleClear}
+                aria-label="Hapus pencarian"
+                disabled={isSearchDisabled}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">

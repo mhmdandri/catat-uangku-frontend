@@ -26,6 +26,7 @@ import axios from "axios";
 const TRANSACTION_PAGE_SIZE = 5;
 
 interface TransactionPageProps {
+  initialUserId?: string;
   data: Transaction[];
   summary?: TransactionSummary;
   pagination?: TransactionPagination;
@@ -37,12 +38,14 @@ type DateRange = {
 };
 
 export default function TransactionPage({
+  initialUserId,
   data,
   summary,
   pagination,
 }: TransactionPageProps) {
   const { isOpen, closeModal, openModal } = useModalStore();
   const { user, isLoading: isUserLoading } = useUser();
+  const activeUserId = user?.data.id ?? initialUserId;
   const [filterType, setFilterType] = useState<"all" | TransactionType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -72,7 +75,8 @@ export default function TransactionPage({
   const [isTransactionMutating, setIsTransactionMutating] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
-  const hasMountedSearchRef = useRef(false);
+  const lastSubmittedSearchRef = useRef("");
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const txQueryRef = useRef<{
     dateRange: DateRange;
     page: number;
@@ -151,7 +155,7 @@ export default function TransactionPage({
       type?: "all" | TransactionType;
       search?: string;
     }) => {
-      if (!user?.data.id) {
+      if (!activeUserId) {
         if (!isUserLoading) {
           setFetchError("Pengguna tidak ditemukan");
         }
@@ -163,6 +167,7 @@ export default function TransactionPage({
       const targetPage = overrides?.page ?? current.page;
       const targetType = overrides?.type ?? current.filterType;
       const targetSearch = overrides?.search ?? current.searchQuery;
+      lastSubmittedSearchRef.current = targetSearch.trim();
 
       const reqId = ++requestIdRef.current;
       setIsTransactionsRefreshing(true);
@@ -176,7 +181,7 @@ export default function TransactionPage({
           targetSearch
         );
         const res = await get<TransactionListResponse>(
-          `/transactions/user/${user.data.id}${query}`
+          `/transactions/user/${activeUserId}${query}`
         );
         if (reqId !== requestIdRef.current) return;
 
@@ -194,7 +199,7 @@ export default function TransactionPage({
             searchQuery: targetSearch,
           };
           const clampedRes = await get<TransactionListResponse>(
-            `/transactions/user/${user.data.id}${buildTxQuery(
+            `/transactions/user/${activeUserId}${buildTxQuery(
               targetRange,
               clampedPage,
               targetType,
@@ -214,7 +219,7 @@ export default function TransactionPage({
         }
       }
     },
-    [applyPaginatedResponse, buildTxQuery, isUserLoading, user?.data.id]
+    [activeUserId, applyPaginatedResponse, buildTxQuery, isUserLoading]
   );
 
   const handleRefresh = useCallback(() => {
@@ -230,12 +235,51 @@ export default function TransactionPage({
     void fetchTransactions({ page: 1 });
   }, [fetchTransactions]);
 
+  const cancelPendingSearch = useCallback(() => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+  }, []);
+
+  const executeSearch = useCallback(
+    (nextSearch: string) => {
+      cancelPendingSearch();
+      setTxPage(1);
+      txQueryRef.current = {
+        ...txQueryRef.current,
+        page: 1,
+        searchQuery: nextSearch,
+      };
+      void fetchTransactions({ page: 1, search: nextSearch });
+    },
+    [cancelPendingSearch, fetchTransactions]
+  );
+
+  const handleSearchSubmit = useCallback(() => {
+    executeSearch(searchQuery);
+  }, [executeSearch, searchQuery]);
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery("");
+    if (lastSubmittedSearchRef.current !== "") {
+      executeSearch("");
+    } else {
+      cancelPendingSearch();
+    }
+  }, [cancelPendingSearch, executeSearch]);
+
   useEffect(() => {
-    if (!hasMountedSearchRef.current) {
-      hasMountedSearchRef.current = true;
+    const trimmed = searchQuery.trim();
+    if (trimmed === lastSubmittedSearchRef.current) {
+      cancelPendingSearch();
       return;
     }
-    const timer = setTimeout(() => {
+    if (!activeUserId) return;
+
+    cancelPendingSearch();
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null;
       setTxPage(1);
       txQueryRef.current = {
         ...txQueryRef.current,
@@ -243,9 +287,12 @@ export default function TransactionPage({
         searchQuery,
       };
       void fetchTransactions({ page: 1, search: searchQuery });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [fetchTransactions, searchQuery]);
+    }, 300);
+
+    return () => {
+      cancelPendingSearch();
+    };
+  }, [activeUserId, cancelPendingSearch, fetchTransactions, searchQuery]);
 
   const openFilterModal = useCallback(() => {
     setFilterStartDate(dateRange.start ?? "");
@@ -254,6 +301,7 @@ export default function TransactionPage({
   }, [dateRange.end, dateRange.start]);
 
   const handleApplyDateFilter = useCallback(() => {
+    cancelPendingSearch();
     const nextRange: DateRange = {
       start: filterStartDate || undefined,
       end: filterEndDate || undefined,
@@ -267,9 +315,10 @@ export default function TransactionPage({
     };
     setShowFilterModal(false);
     void fetchTransactions({ range: nextRange, page: 1 });
-  }, [fetchTransactions, filterEndDate, filterStartDate]);
+  }, [cancelPendingSearch, fetchTransactions, filterEndDate, filterStartDate]);
 
   const handleResetDateFilter = useCallback(() => {
+    cancelPendingSearch();
     setFilterStartDate("");
     setFilterEndDate("");
     setDateRange({});
@@ -281,10 +330,11 @@ export default function TransactionPage({
     };
     setShowFilterModal(false);
     void fetchTransactions({ range: {}, page: 1 });
-  }, [fetchTransactions]);
+  }, [cancelPendingSearch, fetchTransactions]);
 
   const handleFilterTypeChange = useCallback(
     (nextType: "all" | TransactionType) => {
+      cancelPendingSearch();
       setFilterType(nextType);
       setTxPage(1);
       txQueryRef.current = {
@@ -294,8 +344,25 @@ export default function TransactionPage({
       };
       void fetchTransactions({ page: 1, type: nextType });
     },
-    [fetchTransactions]
+    [cancelPendingSearch, fetchTransactions]
   );
+
+  const handleResetAllFilters = useCallback(() => {
+    cancelPendingSearch();
+    setSearchQuery("");
+    setFilterType("all");
+    setFilterStartDate("");
+    setFilterEndDate("");
+    setDateRange({});
+    setTxPage(1);
+    txQueryRef.current = {
+      dateRange: {},
+      page: 1,
+      filterType: "all",
+      searchQuery: "",
+    };
+    void fetchTransactions({ range: {}, page: 1, type: "all", search: "" });
+  }, [cancelPendingSearch, fetchTransactions]);
 
   const handlePageChange = useCallback(
     (nextPage: number) => {
@@ -389,10 +456,14 @@ export default function TransactionPage({
   const totalIncome = summaryState?.totalIncome ?? derivedTotals.totalIncome;
   const totalExpense = summaryState?.totalExpense ?? derivedTotals.totalExpense;
   const { isPageLoading, isListLoading } = usePageLoadState({
-    isUserLoading,
+    isUserLoading: !activeUserId && isUserLoading,
     itemsLength: transactions.length,
     isRefreshing: isTransactionsRefreshing,
   });
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 ||
+    filterType !== "all" ||
+    Boolean(dateRange.start || dateRange.end);
 
   return (
     <>
@@ -448,8 +519,11 @@ export default function TransactionPage({
             onChangeFilter={handleFilterTypeChange}
             searchQuery={searchQuery}
             onChangeSearch={setSearchQuery}
+            onSubmitSearch={handleSearchSubmit}
+            onClearSearch={handleClearSearch}
             onOpenAdvancedFilter={openFilterModal}
             isDisabled={isPageLoading || isTransactionsRefreshing}
+            isSearchDisabled={isPageLoading}
             isRefreshing={isTransactionsRefreshing}
           />
 
@@ -477,6 +551,8 @@ export default function TransactionPage({
             onDelete={handleConfirmDelete}
             isLoading={isListLoading || isTransactionsRefreshing}
             isActionDisabled={isTransactionsRefreshing || isTransactionMutating}
+            hasActiveFilter={hasActiveFilter}
+            onResetFilters={handleResetAllFilters}
           />
         </div>
       </main>

@@ -9,14 +9,15 @@ const getTrx = async () => {
   const res = await serverGet<TransactionListResponse>(
     `/transactions/user/${user.data.id}?page=1&limit=5`
   );
-  return res;
+  return { ...res, userId: user.data.id };
 };
 
 const page = async () => {
-  const { data: transactions, summary, pagination } = await getTrx();
+  const { data: transactions, summary, pagination, userId } = await getTrx();
   return (
     <div>
       <TransactionPage
+        initialUserId={userId}
         data={transactions}
         summary={summary}
         pagination={pagination}

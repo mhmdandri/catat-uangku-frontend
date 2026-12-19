@@ -25,6 +25,8 @@ type Props = {
   onDelete?: (id: string) => void;
   isLoading?: boolean;
   isActionDisabled?: boolean;
+  hasActiveFilter?: boolean;
+  onResetFilters?: () => void;
 };
 
 export default function TransactionTable({
@@ -35,6 +37,8 @@ export default function TransactionTable({
   onDelete,
   isLoading = false,
   isActionDisabled = false,
+  hasActiveFilter = false,
+  onResetFilters,
 }: Props) {
   const { openModal } = useModalStore();
 
@@ -114,8 +118,8 @@ export default function TransactionTable({
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <CategoryIcon
-                            iconName={t.category.icon}
-                            color={t.category.color}
+                            iconName={t.category?.icon}
+                            color={t.category?.color}
                             size={20}
                             showBackground={true}
                           />
@@ -132,7 +136,7 @@ export default function TransactionTable({
 
                       <TableCell>
                         <span className="inline-flex rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-                          {t.category.name || "-"}
+                          {t.category?.name || "-"}
                         </span>
                       </TableCell>
 
@@ -186,10 +190,20 @@ export default function TransactionTable({
 
         {!isLoading && transactions?.length === 0 && (
           <EmptyPage
-            btnText="Tambah Transaksi"
-            title="Belum ada transaksi"
-            description="Kamu belum ada transaksi. Mulai buat transaksi dengan tekan tombol di bawah atau kanan atas"
-            onClick={() => openModal("transaction")}
+            btnText={hasActiveFilter ? "Reset Pencarian & Filter" : "Tambah Transaksi"}
+            title={hasActiveFilter ? "Transaksi tidak ditemukan" : "Belum ada transaksi"}
+            description={
+              hasActiveFilter
+                ? "Tidak ada transaksi yang cocok dengan pencarian atau filter yang dipilih."
+                : "Kamu belum ada transaksi. Mulai buat transaksi dengan tekan tombol di bawah atau kanan atas"
+            }
+            onClick={() => {
+              if (hasActiveFilter && onResetFilters) {
+                onResetFilters();
+              } else {
+                openModal("transaction");
+              }
+            }}
           />
         )}
 
