@@ -23,6 +23,7 @@ export function proxy(request: NextRequest) {
     refreshToken &&
     pathname.startsWith(LOGIN_ROUTE) &&
     !pathname.startsWith("/auth/reset-password") &&
+    !pathname.startsWith("/auth/verify-email") &&
     !pathname.startsWith("/auth/callback") &&
     !(pathname.startsWith("/auth/complete-profile") && Boolean(setupToken))
   ) {

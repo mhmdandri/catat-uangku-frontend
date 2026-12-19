@@ -42,7 +42,10 @@ export async function POST(req: NextRequest) {
 
   if (!res.ok) {
     return NextResponse.json(
-      { error: data?.error ?? "login gagal" },
+      {
+        error: data?.error ?? "login gagal",
+        ...(typeof data?.code === "string" ? { code: data.code } : {}),
+      },
       { status: res.status }
     );
   }

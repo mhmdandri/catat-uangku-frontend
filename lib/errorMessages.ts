@@ -8,6 +8,8 @@ export type ErrorContext =
   | "auth-google-setup"
   | "auth-forgot-password"
   | "auth-reset-password"
+  | "auth-verify-email"
+  | "auth-resend-verification"
   | "password-change"
   | "profile"
   | "avatar"
@@ -83,6 +85,15 @@ function matchContextMessage(
 ): string | null {
   switch (context) {
     case "auth-login": {
+      if (
+        includesAny(lowerRaw, [
+          "belum diverifikasi",
+          "email_not_verified",
+          "verifikasi akun",
+        ])
+      ) {
+        return "Email belum diverifikasi. Silakan cek kotak masuk email Anda untuk verifikasi akun.";
+      }
       if (
         status === 403 ||
         includesAny(lowerRaw, ["verifikasi keamanan", "turnstile"])
@@ -206,6 +217,40 @@ function matchContextMessage(
       }
       if (includesAny(lowerRaw, ["password"])) {
         return "Password baru minimal 6 karakter dan harus sesuai dengan konfirmasi.";
+      }
+      return null;
+    }
+
+    case "auth-verify-email": {
+      if (
+        status === 400 ||
+        status === 404 ||
+        includesAny(lowerRaw, [
+          "token",
+          "expired",
+          "kedaluwarsa",
+          "kadaluarsa",
+          "tidak valid",
+          "invalid",
+        ])
+      ) {
+        return "Tautan verifikasi tidak valid atau sudah kedaluwarsa. Silakan kirim ulang email verifikasi.";
+      }
+      return null;
+    }
+
+    case "auth-resend-verification": {
+      if (
+        status === 429 ||
+        includesAny(lowerRaw, ["tunggu", "cooldown", "terlalu cepat"])
+      ) {
+        return "Mohon tunggu 1 menit sebelum mengirim ulang email verifikasi.";
+      }
+      if (status === 400 && includesAny(lowerRaw, ["email tidak valid"])) {
+        return "Format email tidak valid. Silakan periksa kembali.";
+      }
+      if (status !== undefined && status >= 500) {
+        return "Gagal mengirim email verifikasi. Silakan coba lagi beberapa saat lagi.";
       }
       return null;
     }

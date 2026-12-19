@@ -1,7 +1,9 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import axios from "axios";
 import { BProgress } from "@bprogress/core";
+import { LoaderIcon, MailWarning, Send } from "lucide-react";
 import { post } from "@/lib/axios";
 import DialogRegister from "../DialogRegister";
 import DialogForgetPwd from "../DialogForgetPwd";
@@ -17,7 +19,7 @@ import TurnstileWidget, {
   TURNSTILE_SITE_KEY,
   type TurnstileWidgetHandle,
 } from "./TurnstileWidget";
-import { toastError } from "@/lib/toast";
+import { toastError, toastSuccess } from "@/lib/toast";
 import {
   getFriendlyErrorMessage,
   getFriendlyOAuthErrorMessage,
@@ -66,7 +68,18 @@ const Login = () => {
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [showForgetPassword, setShowForgetPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [unverifiedEmail, setUnverifiedEmail] = useState("");
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [remember, setRemember] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const [formData, setFormData] = useState<RegisterPayload>({
@@ -127,16 +140,43 @@ const Login = () => {
       setIsLogin(mode === "login");
       setTurnstileToken("");
       setErrorMessage("");
+      setUnverifiedEmail("");
       const params = new URLSearchParams(searchParams.toString());
       params.set("sign", mode);
       router.replace(`/auth?${params.toString()}`, { scroll: false });
     },
     [searchParams, router]
   );
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail || isResendingVerification || resendCooldown > 0) return;
+    setIsResendingVerification(true);
+    try {
+      const res = await post<{ message: string }, { email: string }>(
+        "/auth/resend-verification",
+        { email: unverifiedEmail }
+      );
+      setResendCooldown(60);
+      toastSuccess(
+        res?.message || "Tautan verifikasi baru telah dikirim ke email Anda."
+      );
+    } catch (error) {
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "auth-resend-verification",
+          fallback: "Gagal mengirim ulang email verifikasi.",
+        })
+      );
+    } finally {
+      setIsResendingVerification(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingRef.current || isBusy) return;
     setErrorMessage("");
+    setUnverifiedEmail("");
     if (!isLogin) {
       if (formData.password !== formData.confirmPassword) {
         setErrorMessage("Password dan konfirmasi password tidak sesuai");
@@ -190,6 +230,18 @@ const Login = () => {
       BProgress.done();
       submittingRef.current = false;
       setIsSubmitting(false);
+      if (isLogin && axios.isAxiosError(err)) {
+        const errData = err.response?.data as
+          | { code?: string; error?: string }
+          | undefined;
+        if (
+          err.response?.status === 403 &&
+          (errData?.code === "EMAIL_NOT_VERIFIED" ||
+            errData?.error?.toLowerCase().includes("belum diverifikasi"))
+        ) {
+          setUnverifiedEmail(formData.email.trim());
+        }
+      }
       toastError(
         getFriendlyErrorMessage(err, {
           context: isLogin ? "auth-login" : "auth-register",
@@ -220,6 +272,47 @@ const Login = () => {
               <BackLink />
               <BrandHeader />
               <IntroText isLogin={isLogin} />
+              {isLogin && unverifiedEmail && (
+                <div className="mb-4 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 p-3.5 text-sm">
+                  <div className="flex items-start gap-2.5">
+                    <MailWarning className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="flex-1">
+                      <p className="font-medium text-amber-900 dark:text-amber-200">
+                        Email belum diverifikasi
+                      </p>
+                      <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300/90">
+                        Silakan cek kotak masuk atau folder spam pada{" "}
+                        <span className="font-medium break-all">
+                          {unverifiedEmail}
+                        </span>
+                        .
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={
+                          isResendingVerification || resendCooldown > 0
+                        }
+                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isResendingVerification ? (
+                          <>
+                            <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
+                            Mengirim...
+                          </>
+                        ) : resendCooldown > 0 ? (
+                          `Kirim ulang dalam ${resendCooldown} detik`
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            Kirim Ulang Email Verifikasi
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
               <AuthForm
                 formRef={formRef}
                 isLogin={isLogin}
