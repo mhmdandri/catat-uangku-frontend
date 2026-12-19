@@ -19,10 +19,20 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
+  const clientIp =
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
+    "";
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (clientIp) {
+    headers["X-Forwarded-For"] = clientIp;
+  }
 
   const res = await fetch(`${BACKEND_BASE}/auth/login`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(body),
     cache: "no-store",
     credentials: "include",

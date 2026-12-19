@@ -9,6 +9,7 @@ export type LoginPayload = {
   email: string;
   password: string;
   remember_me?: boolean;
+  turnstile_token?: string;
 };
 
 export type AuthMeSummary = {

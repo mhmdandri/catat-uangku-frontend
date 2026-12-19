@@ -125,6 +125,8 @@ const Login = () => {
   const setMode = useCallback(
     (mode: "login" | "register") => {
       setIsLogin(mode === "login");
+      setTurnstileToken("");
+      setErrorMessage("");
       const params = new URLSearchParams(searchParams.toString());
       params.set("sign", mode);
       router.replace(`/auth?${params.toString()}`, { scroll: false });
@@ -144,10 +146,10 @@ const Login = () => {
         setErrorMessage("Password minimal 6 karakter");
         return;
       }
-      if (TURNSTILE_SITE_KEY && !turnstileToken) {
-        setErrorMessage("Selesaikan verifikasi keamanan terlebih dahulu");
-        return;
-      }
+    }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      toastError("Selesaikan verifikasi keamanan terlebih dahulu");
+      return;
     }
 
     submittingRef.current = true;
@@ -159,7 +161,10 @@ const Login = () => {
           email: formData.email,
           password: formData.password,
           remember_me: remember,
+          turnstile_token: turnstileToken,
         };
+        // Token Turnstile hanya berlaku sekali; reset widget setiap submit.
+        turnstileRef.current?.reset();
         await post<{ ok: boolean }, LoginPayload>("/auth/login", payload);
         setIsSubmitting(false);
         setIsRedirecting(true);
@@ -229,16 +234,15 @@ const Login = () => {
                 remember={remember}
                 setRemember={setRemember}
                 submitDisabled={
-                  !isLogin && Boolean(TURNSTILE_SITE_KEY) && !turnstileToken
+                  Boolean(TURNSTILE_SITE_KEY) && !turnstileToken
                 }
                 beforeSubmit={
-                  !isLogin ? (
-                    <TurnstileWidget
-                      ref={turnstileRef}
-                      action="signup"
-                      onToken={setTurnstileToken}
-                    />
-                  ) : null
+                  <TurnstileWidget
+                    key={isLogin ? "login" : "signup"}
+                    ref={turnstileRef}
+                    action={isLogin ? "login" : "signup"}
+                    onToken={setTurnstileToken}
+                  />
                 }
               />
               <SectionDivider />
