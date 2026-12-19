@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BProgress } from "@bprogress/core";
 import { Eye, EyeOff, LoaderIcon, Lock, Mail, User } from "lucide-react";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -17,7 +16,6 @@ type SetupInfo = {
 };
 
 const CompleteProfileForm: React.FC = () => {
-  const router = useRouter();
   const [isLoadingSetup, setIsLoadingSetup] = useState(true);
   const [setupError, setSetupError] = useState<{
     message: string;
@@ -66,7 +64,6 @@ const CompleteProfileForm: React.FC = () => {
         if (!cancelled) {
           setEmail(data.email ?? "");
           setName(data.name ?? "");
-          router.prefetch("/dashboard");
         }
       } catch {
         if (!cancelled) {
@@ -87,7 +84,7 @@ const CompleteProfileForm: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,7 +148,7 @@ const CompleteProfileForm: React.FC = () => {
       setIsSubmitting(false);
       setIsRedirecting(true);
       toastSuccess("Akun berhasil dibuat! Mengalihkan ke dashboard...");
-      router.replace("/dashboard");
+      window.location.replace("/dashboard");
     } catch {
       const message = "Terjadi kesalahan. Silakan coba lagi.";
       setErrorMessage(message);

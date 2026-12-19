@@ -18,6 +18,23 @@ import { toast } from "react-toastify";
 import { toastError } from "@/lib/toast";
 import { LoginPayload, RegisterPayload } from "@/lib/types/auth";
 
+const getSafeRedirectTarget = (rawRedirect: string | null): string => {
+  if (!rawRedirect || !rawRedirect.startsWith("/")) return "/dashboard";
+  try {
+    const resolved = new URL(rawRedirect, window.location.origin);
+    if (resolved.origin !== window.location.origin) return "/dashboard";
+    if (
+      resolved.pathname !== "/dashboard" &&
+      !resolved.pathname.startsWith("/dashboard/")
+    ) {
+      return "/dashboard";
+    }
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return "/dashboard";
+  }
+};
+
 const Login = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -37,6 +54,7 @@ const Login = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const submittingRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const isBusy = isSubmitting || isRedirecting;
   const [open, setOpen] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
@@ -49,9 +67,52 @@ const Login = () => {
     name: "",
     confirmPassword: "",
   });
+
   useEffect(() => {
-    router.prefetch("/dashboard");
-  }, [router]);
+    if (showForgetPassword || open || isBusy) return;
+
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key !== "Enter" ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.shiftKey
+      ) {
+        return;
+      }
+
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && formRef.current?.contains(target)) {
+        return;
+      }
+      if (
+        target?.closest(
+          "a, button, input, select, textarea, [role='button'], [contenteditable='true']"
+        )
+      ) {
+        return;
+      }
+
+      const form = formRef.current;
+      if (!form) return;
+
+      e.preventDefault();
+      if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        form.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true })
+        );
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [showForgetPassword, open, isBusy]);
 
   const setMode = useCallback(
     (mode: "login" | "register") => {
@@ -90,7 +151,9 @@ const Login = () => {
         await post<{ ok: boolean }, LoginPayload>("/auth/login", payload);
         setIsSubmitting(false);
         setIsRedirecting(true);
-        router.push("/dashboard");
+        window.location.replace(
+          getSafeRedirectTarget(searchParams.get("redirect"))
+        );
         return;
       }
       const payload: RegisterPayload = { ...formData };
@@ -133,6 +196,7 @@ const Login = () => {
               <BrandHeader />
               <IntroText isLogin={isLogin} />
               <AuthForm
+                formRef={formRef}
                 isLogin={isLogin}
                 formData={formData}
                 setFormData={setFormData}

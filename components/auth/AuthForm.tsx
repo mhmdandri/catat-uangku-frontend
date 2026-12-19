@@ -4,6 +4,7 @@ import { Button } from "../ui/button";
 import { RegisterPayload } from "@/lib/types/auth";
 
 interface AuthFormProps {
+  formRef?: React.RefObject<HTMLFormElement | null>;
   isLogin: boolean;
   formData: RegisterPayload;
   setFormData: React.Dispatch<React.SetStateAction<RegisterPayload>>;
@@ -17,7 +18,19 @@ interface AuthFormProps {
   setRemember: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
+const triggerFormSubmit = (form: HTMLFormElement | null) => {
+  if (!form) return;
+  if (typeof form.requestSubmit === "function") {
+    form.requestSubmit();
+  } else {
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true })
+    );
+  }
+};
+
 const AuthForm: React.FC<AuthFormProps> = ({
+  formRef,
   isLogin,
   formData,
   setFormData,
@@ -30,8 +43,40 @@ const AuthForm: React.FC<AuthFormProps> = ({
   remember,
   setRemember,
 }) => {
+  const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if (
+      e.key !== "Enter" ||
+      e.repeat ||
+      e.nativeEvent.isComposing ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.shiftKey ||
+      isLoading
+    ) {
+      return;
+    }
+
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+
+    if (target.closest("button, a, textarea, select, [role='button']")) {
+      return;
+    }
+
+    if (target.tagName === "INPUT") {
+      e.preventDefault();
+      triggerFormSubmit(e.currentTarget);
+    }
+  };
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      onKeyDown={handleFormKeyDown}
+      className="space-y-4"
+    >
       {!isLogin && (
         <div>
           <label
@@ -44,7 +89,10 @@ const AuthForm: React.FC<AuthFormProps> = ({
             <User className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
             <input
               id="nama"
+              name="name"
               type="text"
+              autoComplete="name"
+              enterKeyHint="next"
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -69,7 +117,10 @@ const AuthForm: React.FC<AuthFormProps> = ({
           <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
           <input
             id="mail"
+            name="email"
             type="email"
+            autoComplete="email"
+            enterKeyHint="next"
             value={formData.email}
             onChange={(e) =>
               setFormData({ ...formData, email: e.target.value })
@@ -93,7 +144,10 @@ const AuthForm: React.FC<AuthFormProps> = ({
           <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
           <input
             id="password"
+            name="password"
             type={showPassword ? "text" : "password"}
+            autoComplete={isLogin ? "current-password" : "new-password"}
+            enterKeyHint={isLogin ? "go" : "next"}
             value={formData.password}
             onChange={(e) =>
               setFormData({ ...formData, password: e.target.value })
@@ -105,8 +159,10 @@ const AuthForm: React.FC<AuthFormProps> = ({
           />
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => setShowPassword(!showPassword)}
             disabled={isLoading}
+            aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-zinc-500 dark:hover:text-zinc-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {showPassword ? (
@@ -130,7 +186,10 @@ const AuthForm: React.FC<AuthFormProps> = ({
             <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
             <input
               id="confirmPassword"
+              name="confirmPassword"
               type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              enterKeyHint="go"
               value={formData.confirmPassword}
               onChange={(e) =>
                 setFormData({
@@ -154,7 +213,7 @@ const AuthForm: React.FC<AuthFormProps> = ({
 
       {isLogin && (
         <div className="flex justify-between gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <label id="rememberMe" className="flex items-center gap-2">
+          <label htmlFor="rememberMe" className="flex items-center gap-2">
             <input
               id="rememberMe"
               type="checkbox"

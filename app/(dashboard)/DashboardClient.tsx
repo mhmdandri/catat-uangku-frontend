@@ -5,13 +5,11 @@ import { Sidebar } from "@/components/layout/dashboard/Sidebar";
 import { BottomTabs } from "@/components/layout/dashboard/mobile/BottomTabs";
 import { get, post } from "@/lib/axios";
 import { useLoadingStore } from "@/store/useLoadingStore";
-import { useRouter } from "next/navigation";
 import { UserProvider } from "@/components/providers/UserProvider";
 import { FloatingButton } from "@/components/layout/dashboard/mobile/FloatingButton";
 import { AuthMeResponse } from "@/lib/types/auth";
 
 export function DashboardClient({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const { startLoading, stopLoading } = useLoadingStore();
   const [user, setUser] = useState<AuthMeResponse | null>(null);
   const [isUserLoading, setIsUserLoading] = useState(true);
@@ -19,8 +17,8 @@ export function DashboardClient({ children }: { children: ReactNode }) {
 
   const redirectToLogin = useCallback(() => {
     setUser(null);
-    router.replace("/auth?sign=login");
-  }, [router]);
+    window.location.replace("/auth?sign=login");
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +47,8 @@ export function DashboardClient({ children }: { children: ReactNode }) {
     try {
       await post<{ ok: boolean }>("/auth/logout");
       redirectToLogin();
-    } finally {
+    } catch (err) {
+      console.error("Gagal logout:", err);
       stopLoading();
       setIsLoggingOut(false);
     }
