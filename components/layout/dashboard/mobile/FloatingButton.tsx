@@ -18,7 +18,6 @@ export function FloatingButton() {
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/transactions") ||
     pathname.startsWith("/dashboard/accounts") ||
-    pathname.startsWith("/dashboard/goals") ||
     pathname === "/dashboard/groups";
 
   if (!showFab) return null;

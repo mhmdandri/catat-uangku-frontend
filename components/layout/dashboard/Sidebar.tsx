@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   ArrowUpDown,
-  Target,
+  BarChart3,
   CreditCard,
   Bell,
   Wallet,
@@ -40,9 +40,9 @@ export function Sidebar({
       icon: ArrowUpDown,
     },
     {
-      href: "/dashboard/goals",
-      label: "Goals",
-      icon: Target,
+      href: "/dashboard/reports",
+      label: "Laporan",
+      icon: BarChart3,
     },
     {
       href: "/dashboard/accounts",

@@ -5,7 +5,7 @@ import clsx from "clsx";
 import {
   LayoutDashboard,
   ArrowUpDown,
-  Target,
+  BarChart3,
   CreditCard,
   Users,
 } from "lucide-react";
@@ -13,7 +13,7 @@ const TABS = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/dashboard/transactions", label: "Transaksi", icon: ArrowUpDown },
   { href: "/dashboard/accounts", label: "Rekening", icon: CreditCard },
-  { href: "/dashboard/goals", label: "Goals", icon: Target },
+  { href: "/dashboard/reports", label: "Laporan", icon: BarChart3 },
   { href: "/dashboard/groups", label: "Grup", icon: Users },
 ] as const;
 

@@ -118,17 +118,9 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
     title: "Profil Saya",
     description: "Kelola informasi profil dan pengaturan akunmu",
   },
-  "/dashboard/goals": {
-    title: "Goals",
-    description: "Tetapkan dan pantau tujuan keuanganmu",
-    actions: [
-      {
-        id: "add-goal",
-        label: "Tambah Goal",
-        icon: Plus,
-        variant: "primary",
-      },
-    ],
+  "/dashboard/reports": {
+    title: "Laporan Keuangan",
+    description: "Ringkasan pemasukan, pengeluaran, dan arus kas pribadi maupun grup",
   },
   "/dashboard/notifications": {
     title: "Notifikasi",
