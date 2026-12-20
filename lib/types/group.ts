@@ -53,5 +53,22 @@ export type GroupInvitation = {
 export type PendingInvitation = GroupInvitation & {
   group_name: string;
   group_type: string;
+  group_created_at?: string;
   inviter_name: string;
+};
+
+export type InvitationPreview = {
+  id: string;
+  group_id: string;
+  group_name: string;
+  group_type: string;
+  group_created_at?: string;
+  member_count: number;
+  inviter_user_id: string;
+  inviter_name: string;
+  invitee_email: string;
+  role: "admin" | "member" | string;
+  status: "pending" | "accepted" | "declined" | "revoked" | "expired" | string;
+  expired_at: string;
+  created_at: string;
 };

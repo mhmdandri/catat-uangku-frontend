@@ -2,7 +2,9 @@
 
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Mail, X } from "lucide-react";
+import { format } from "date-fns";
+import { id as idLocale } from "date-fns/locale";
+import { Calendar, Check, Mail, X } from "lucide-react";
 import type {
   Group,
   GroupDetailResponse,
@@ -207,6 +209,10 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
     try {
       await post("/invitations/decline", { token });
       toastSuccess("Undangan ditolak");
+      closeModal("joinGroup");
+      if (acceptTokenFromUrl) {
+        router.replace("/dashboard/groups");
+      }
       await Promise.all([
         fetchPendingInvitations(),
         useNotificationStore.getState().fetchUnreadCount(),
@@ -244,7 +250,9 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
         }}
         initialToken={acceptTokenFromUrl}
         initialGroupId={acceptGroupFromUrl}
+        pendingInvitations={pendingInvitations}
         onSubmit={handleAcceptInvitation}
+        onDecline={handleDeclineInvitation}
         isLoading={isMutating}
       />
 
@@ -289,6 +297,27 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
                     <p className="text-xs text-muted-foreground">
                       Diundang oleh {inv.inviter_name}
                     </p>
+                    {(() => {
+                      if (!inv.group_created_at) return null;
+                      const parsed = new Date(inv.group_created_at);
+                      if (
+                        Number.isNaN(parsed.getTime()) ||
+                        parsed.getUTCFullYear() <= 1900
+                      ) {
+                        return null;
+                      }
+                      return (
+                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Calendar className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            Grup dibuat pada{" "}
+                            {format(parsed, "dd MMM yyyy, HH:mm", {
+                              locale: idLocale,
+                            })}
+                          </span>
+                        </p>
+                      );
+                    })()}
                   </div>
                   <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                     <Button
