@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRightLeft,
-  Bell,
+  CheckCheck,
   Eye,
   EyeOff,
   Link2,
@@ -18,7 +18,9 @@ import { Badge } from "../../ui/badge";
 import { useToggleStore } from "@/store/useToggleStore";
 import { useModalStore } from "@/store/useModalStore";
 import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
+import { useNotificationStore } from "@/store/useNotificationStore";
 import { ProfileDropdown } from "@/components/profile/ProfileDropdown";
+import { NotificationBellPopover } from "@/components/notifications/NotificationBellPopover";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { toastInfo } from "@/lib/toast";
 
@@ -38,6 +40,7 @@ type ActionConfig = {
   variant?: ActionVariant;
   mobileVisible?: boolean;
   compactOnLg?: boolean;
+  disabled?: boolean;
 };
 
 type PageConfig = {
@@ -128,9 +131,10 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
     actions: [
       {
         id: "mark-all-read",
-        label: "Tandai dibaca semua",
-        icon: Bell,
+        label: "Tandai semua dibaca",
+        icon: CheckCheck,
         variant: "outline",
+        mobileVisible: true,
       },
     ],
   },
@@ -154,6 +158,9 @@ export function Navbar({
   const { openModal } = useModalStore();
   const groupHeader = useGroupHeaderStore((state) => state.groupHeader);
   const groupHeaderError = useGroupHeaderStore((state) => state.hasError);
+  const unreadCount = useNotificationStore((state) => state.unreadCount);
+  const isMarkingAll = useNotificationStore((state) => state.isMarkingAll);
+  const markAllAsRead = useNotificationStore((state) => state.markAllAsRead);
   const showBalances = useToggleStore(
     (state) => state.toggles.balanceVisibility
   );
@@ -227,18 +234,22 @@ export function Navbar({
             : "Kelola keuanganmu dengan lebih mudah",
         });
 
-  const actions =
-    pathname === "/dashboard/accounts" && pageConfig.actions
-      ? pageConfig.actions.map((action) =>
-          action.id === "hide-balance"
-            ? {
-                ...action,
-                label: showBalances ? "Sembunyikan Saldo" : "Tampilkan Saldo",
-                icon: showBalances ? EyeOff : Eye,
-              }
-            : action,
-        )
-      : pageConfig.actions;
+  const actions = pageConfig.actions?.map((action) => {
+    if (pathname === "/dashboard/accounts" && action.id === "hide-balance") {
+      return {
+        ...action,
+        label: showBalances ? "Sembunyikan Saldo" : "Tampilkan Saldo",
+        icon: showBalances ? EyeOff : Eye,
+      };
+    }
+    if (pathname === "/dashboard/notifications" && action.id === "mark-all-read") {
+      return {
+        ...action,
+        disabled: unreadCount === 0 || isMarkingAll,
+      };
+    }
+    return action;
+  });
 
   const config: PageConfig = {
     ...pageConfig,
@@ -284,7 +295,7 @@ export function Navbar({
         toastInfo("Fitur Goals belum tersedia");
         break;
       case "mark-all-read":
-        toastInfo("Fitur Notifikasi belum tersedia");
+        void markAllAsRead();
         break;
       default:
         toastInfo("Aksi belum tersedia");
@@ -342,6 +353,7 @@ export function Navbar({
                   <Button
                     key={action.id}
                     onClick={() => handleActionClick(action.id)}
+                    disabled={action.disabled}
                     aria-label={action.label}
                     title={action.label}
                     className={`${
@@ -352,8 +364,8 @@ export function Navbar({
                       variantClass[action.variant ?? "primary"]
                     } ${
                       action.compactOnLg
-                        ? "h-10 w-10 p-0 xl:w-auto xl:px-3.5 xl:py-2"
-                        : "h-10 w-10 p-0 md:w-auto md:px-3.5 md:py-2 lg:px-4"
+                        ? "h-9 w-9 sm:h-10 sm:w-10 p-0 xl:w-auto xl:px-3.5 xl:py-2"
+                        : "h-9 w-9 sm:h-10 sm:w-10 p-0 md:w-auto md:px-3.5 md:py-2 lg:px-4"
                     }`}
                   >
                     <action.icon className="h-4 w-4 shrink-0" />
@@ -370,9 +382,14 @@ export function Navbar({
                 ))}
               </div>
             )}
+            {isLoading || !userData ? (
+              <Skeleton className="h-9 w-9 sm:h-10 sm:w-10 rounded-full" />
+            ) : (
+              <NotificationBellPopover />
+            )}
             <div className="lg:hidden">
               {isLoading || !userData ? (
-                <Skeleton className="h-10 w-10 rounded-full" />
+                <Skeleton className="h-9 w-9 sm:h-10 sm:w-10 rounded-full" />
               ) : (
                 <ProfileDropdown
                   user={userData}

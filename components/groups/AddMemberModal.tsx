@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Check, Copy, LoaderIcon } from "lucide-react";
+import { AlertTriangle, Check, Copy, LoaderIcon, MailCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
@@ -14,13 +14,18 @@ import {
 import type { GroupInvitation } from "@/lib/types/group";
 import { toastSuccess } from "@/lib/toast";
 
+export type CreatedInvitationResult = {
+  invitation: GroupInvitation;
+  emailSent?: boolean;
+};
+
 type Props = {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onSubmit: (data: {
     invitee_email: string;
     role: "admin" | "member";
-  }) => Promise<GroupInvitation | null>;
+  }) => Promise<CreatedInvitationResult | null>;
   isLoading?: boolean;
 };
 
@@ -32,14 +37,15 @@ export default function AddMemberModal({
 }: Props) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"admin" | "member">("member");
-  const [createdInvitation, setCreatedInvitation] =
-    useState<GroupInvitation | null>(null);
+  const [createdResult, setCreatedResult] =
+    useState<CreatedInvitationResult | null>(null);
   const [copiedKey, setCopiedKey] = useState<"link" | "token" | null>(null);
+  const createdInvitation = createdResult?.invitation ?? null;
 
   const resetAndClose = () => {
     setEmail("");
     setRole("member");
-    setCreatedInvitation(null);
+    setCreatedResult(null);
     setCopiedKey(null);
     onOpenChange(false);
   };
@@ -48,9 +54,9 @@ export default function AddMemberModal({
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed) return;
-    const inv = await onSubmit({ invitee_email: trimmed, role });
-    if (inv) {
-      setCreatedInvitation(inv);
+    const res = await onSubmit({ invitee_email: trimmed, role });
+    if (res?.invitation) {
+      setCreatedResult(res);
     }
   };
 
@@ -97,13 +103,35 @@ export default function AddMemberModal({
 
         {createdInvitation ? (
           <div className="space-y-4">
+            {createdResult?.emailSent ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <p>
+                  Email undangan telah dikirim ke{" "}
+                  <span className="font-semibold break-all">
+                    {createdInvitation.invitee_email}
+                  </span>
+                  . Anda juga dapat menyalin link atau token di bawah ini.
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p>
+                  Undangan untuk{" "}
+                  <span className="font-semibold break-all">
+                    {createdInvitation.invitee_email}
+                  </span>{" "}
+                  berhasil dibuat, namun pengiriman email sedang tidak tersedia.
+                  Silakan bagikan link atau token di bawah secara manual.
+                </p>
+              </div>
+            )}
+
             <p className="text-sm text-muted-foreground">
-              Undangan untuk{" "}
-              <span className="font-medium text-foreground">
-                {createdInvitation.invitee_email}
-              </span>{" "}
-              telah dibuat. Penerima dapat langsung menerimanya di menu{" "}
-              <strong>Grup</strong> saat login, atau melalui link/token di bawah:
+              Penerima yang sudah memiliki akun juga dapat langsung menerimanya
+              di menu <strong>Notifikasi</strong> atau <strong>Grup</strong>{" "}
+              saat login.
             </p>
 
             <div className="space-y-2">

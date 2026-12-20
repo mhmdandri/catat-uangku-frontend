@@ -28,7 +28,9 @@ import MemberList from "./MemberList";
 import { GroupDetailSkeleton } from "./GroupSkeleton";
 import TransactionList from "./TransactionList";
 import AddGroupModal from "./AddGroupModal";
-import AddMemberModal from "./AddMemberModal";
+import AddMemberModal, {
+  type CreatedInvitationResult,
+} from "./AddMemberModal";
 import AddTransaction from "../transactions/AddTransaction";
 import EditTransaction from "../transactions/EditTransaction";
 import TransferForm from "../transactions/TransferForm";
@@ -490,19 +492,27 @@ export default function GroupDetailView({ groupId }: Props) {
   const handleSendInvitation = async (data: {
     invitee_email: string;
     role: "admin" | "member";
-  }): Promise<GroupInvitation | null> => {
+  }): Promise<CreatedInvitationResult | null> => {
     setIsMutating(true);
     try {
-      const res = await post<{ data: GroupInvitation }>("/invitations", {
-        group_id: groupId,
-        invitee_email: data.invitee_email,
-        role: data.role,
-      });
-      toastSuccess("Undangan berhasil dibuat");
+      const res = await post<{ data: GroupInvitation; email_sent?: boolean }>(
+        "/invitations",
+        {
+          group_id: groupId,
+          invitee_email: data.invitee_email,
+          role: data.role,
+        }
+      );
+      toastSuccess(
+        res.email_sent
+          ? "Undangan berhasil dibuat & dikirim ke email"
+          : "Undangan berhasil dibuat"
+      );
       if (res.data) {
         setPendingInvitations((prev) => [res.data, ...prev]);
+        return { invitation: res.data, emailSent: res.email_sent };
       }
-      return res.data ?? null;
+      return null;
     } catch (err) {
       toastError(
         getFriendlyErrorMessage(err, {

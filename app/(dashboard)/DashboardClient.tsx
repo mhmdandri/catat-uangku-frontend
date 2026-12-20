@@ -8,6 +8,8 @@ import { useLoadingStore } from "@/store/useLoadingStore";
 import { UserProvider } from "@/components/providers/UserProvider";
 import { FloatingButton } from "@/components/layout/dashboard/mobile/FloatingButton";
 import { AuthMeResponse } from "@/lib/types/auth";
+import { useNotificationPolling } from "@/hooks/useNotificationPolling";
+import { useNotificationStore } from "@/store/useNotificationStore";
 
 export function DashboardClient({ children }: { children: ReactNode }) {
   const { startLoading, stopLoading } = useLoadingStore();
@@ -15,8 +17,22 @@ export function DashboardClient({ children }: { children: ReactNode }) {
   const [isUserLoading, setIsUserLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const redirectToLogin = useCallback(() => {
+  useNotificationPolling(Boolean(user?.data?.id) && !isLoggingOut);
+
+  const redirectToLogin = useCallback((preserveRedirect = false) => {
     setUser(null);
+    useNotificationStore.getState().reset();
+    if (
+      preserveRedirect &&
+      typeof window !== "undefined" &&
+      window.location.pathname.startsWith("/dashboard")
+    ) {
+      const target = encodeURIComponent(
+        `${window.location.pathname}${window.location.search}`
+      );
+      window.location.replace(`/auth?sign=login&redirect=${target}`);
+      return;
+    }
     window.location.replace("/auth?sign=login");
   }, []);
 
@@ -29,7 +45,7 @@ export function DashboardClient({ children }: { children: ReactNode }) {
         if (!cancelled && response?.data?.id) setUser(response);
       } catch (err) {
         console.error("Gagal memuat user saat init dashboard:", err);
-        if (!cancelled) redirectToLogin();
+        if (!cancelled) redirectToLogin(true);
       } finally {
         if (!cancelled) setIsUserLoading(false);
       }

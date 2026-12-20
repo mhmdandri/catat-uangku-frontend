@@ -16,7 +16,7 @@ export function proxy(request: NextRequest) {
   const setupToken = request.cookies.get("oauth_setup_token")?.value;
   if (!refreshToken && pathname.startsWith(DASHBOARD_ROUTE)) {
     const loginUrl = new URL(LOGIN_ROUTE, request.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.searchParams.set("redirect", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
   }
   if (

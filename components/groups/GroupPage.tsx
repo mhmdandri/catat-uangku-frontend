@@ -25,6 +25,7 @@ import {
 } from "@/lib/groupHelpers";
 import { useUser } from "../providers/UserProvider";
 import { useModalStore } from "@/store/useModalStore";
+import { useNotificationStore } from "@/store/useNotificationStore";
 import { get, post } from "@/lib/axios";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
@@ -183,7 +184,12 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
       if (acceptTokenFromUrl) {
         router.replace("/dashboard/groups");
       }
-      await Promise.all([refreshGroups(), fetchPendingInvitations()]);
+      await Promise.all([
+        refreshGroups(),
+        fetchPendingInvitations(),
+        useNotificationStore.getState().fetchUnreadCount(),
+      ]);
+      useNotificationStore.getState().bumpSyncVersion();
     } catch (err) {
       toastError(
         getFriendlyErrorMessage(err, {
@@ -201,7 +207,11 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
     try {
       await post("/invitations/decline", { token });
       toastSuccess("Undangan ditolak");
-      await fetchPendingInvitations();
+      await Promise.all([
+        fetchPendingInvitations(),
+        useNotificationStore.getState().fetchUnreadCount(),
+      ]);
+      useNotificationStore.getState().bumpSyncVersion();
     } catch (err) {
       toastError(
         getFriendlyErrorMessage(err, {

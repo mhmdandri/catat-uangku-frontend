@@ -18,7 +18,8 @@ export type ErrorContext =
   | "transaction"
   | "transfer"
   | "group"
-  | "invitation";
+  | "invitation"
+  | "notification";
 
 export type FriendlyErrorOptions = {
   fallback: string;
@@ -434,6 +435,16 @@ function matchContextMessage(
         includesAny(lowerRaw, ["transaksi", "transaction", "rekening", "account"])
       ) {
         return "Grup tidak dapat dihapus karena masih memiliki data rekening atau transaksi.";
+      }
+      return null;
+    }
+
+    case "notification": {
+      if (
+        status === 404 ||
+        includesAny(lowerRaw, ["tidak ditemukan", "not found"])
+      ) {
+        return "Notifikasi tidak ditemukan atau sudah dihapus.";
       }
       return null;
     }

@@ -14,6 +14,8 @@ import clsx from "clsx";
 import { Skeleton } from "../../ui/skeleton";
 import { ProfileDropdown } from "@/components/profile/ProfileDropdown";
 import { AuthMeResponse } from "@/lib/types/auth";
+import { useNotificationStore } from "@/store/useNotificationStore";
+import { formatUnreadBadge } from "@/lib/notificationHelpers";
 interface SidebarProps {
   userData: AuthMeResponse | null;
   onLogout?: () => void;
@@ -28,6 +30,7 @@ export function Sidebar({
   isLoggingOut,
 }: SidebarProps) {
   const pathname = usePathname();
+  const unreadCount = useNotificationStore((state) => state.unreadCount);
   const navItems = [
     {
       href: "/dashboard",
@@ -90,8 +93,16 @@ export function Sidebar({
                     : "text-gray-600 hover:bg-gray-50 dark:text-zinc-300 dark:hover:bg-white/5"
                 )}
               >
-                <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.href === "/dashboard/notifications" && unreadCount > 0 && (
+                  <span
+                    aria-label={`${unreadCount} notifikasi belum dibaca`}
+                    className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-none text-white tabular-nums"
+                  >
+                    {formatUnreadBadge(unreadCount)}
+                  </span>
+                )}
               </Link>
             );
           })}

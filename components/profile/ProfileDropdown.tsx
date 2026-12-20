@@ -41,8 +41,16 @@ export function ProfileDropdown({
         initial={initial}
         size={40}
         sizes="40px"
-        className="h-10 w-10 rounded-full object-cover"
-        fallbackClassName="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white"
+        className={
+          variant === "icon"
+            ? "h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover"
+            : "h-10 w-10 rounded-full object-cover"
+        }
+        fallbackClassName={
+          variant === "icon"
+            ? "flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-600 text-white"
+            : "flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white"
+        }
       />
       {variant === "full" && (
         <div className="min-w-0 flex-1 text-left">
@@ -59,7 +67,7 @@ export function ProfileDropdown({
       <DropdownMenuTrigger asChild>
         {variant === "icon" ? (
           <button
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card overflow-hidden disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-border bg-card overflow-hidden disabled:cursor-not-allowed disabled:opacity-60"
             aria-label="Menu akun"
             disabled={isLoggingOut}
             aria-busy={isLoggingOut}
