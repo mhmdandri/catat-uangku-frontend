@@ -334,6 +334,20 @@ function matchContextMessage(
 
     case "category": {
       if (
+        includesAny(lowerRaw, [
+          "transaksi",
+          "transaction",
+          "digunakan",
+          "constraint",
+          "foreign key",
+        ])
+      ) {
+        return "Kategori tidak dapat dihapus karena masih digunakan pada transaksi.";
+      }
+      if (includesAny(lowerRaw, ["bawaan", "default"])) {
+        return "Kategori bawaan tidak dapat dihapus.";
+      }
+      if (
         status === 409 ||
         includesAny(lowerRaw, ["sudah ada", "duplicate", "already exists"])
       ) {

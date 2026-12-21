@@ -757,6 +757,7 @@ export default function GroupDetailView({ groupId }: Props) {
         onSubmit={refreshFromFirstPage}
         scope="group"
         groupId={groupId}
+        isGroupAdmin={isAdmin}
       />
 
       <TransferForm
@@ -774,6 +775,7 @@ export default function GroupDetailView({ groupId }: Props) {
           setSelectedTransactionId(null);
         }}
         onSubmit={() => void fetchGroupWorkspace()}
+        isGroupAdmin={isAdmin}
       />
 
       <TransactionDateFilterDialog

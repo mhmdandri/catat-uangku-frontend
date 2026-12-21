@@ -1,7 +1,15 @@
 import React, { useMemo, useState } from "react";
 import type { Category } from "@/lib/types/category";
 import type { TransactionType } from "@/lib/types/transaction";
-import { Check, Plus, Search, X, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  Check,
+  Plus,
+  Search,
+  Trash2,
+  X,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import CategoryIcon from "./ui/CategoryIcon";
 import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
 
@@ -12,6 +20,8 @@ interface CategoryPickerProps {
   type?: TransactionType;
   showAddNew?: boolean;
   onAddNew?: () => void;
+  canDeleteCategory?: (category: Category) => boolean;
+  onDeleteCategory?: (category: Category) => void;
   initialVisibleCount?: number;
   step?: number;
 }
@@ -22,6 +32,8 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   onSelectCategory,
   showAddNew = true,
   onAddNew,
+  canDeleteCategory,
+  onDeleteCategory,
   initialVisibleCount,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -89,58 +101,82 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
       <div className="grid grid-cols-3 gap-2">
         {visibleCategories.map((category) => {
           const isSelected = selectedCategory?.id === category.id;
+          const isDeletable =
+            Boolean(onDeleteCategory) && Boolean(canDeleteCategory?.(category));
           const adaptiveVars = category.color
             ? getAdaptiveCategoryColorVars(category.color)
             : undefined;
           return (
-            <button
-              key={category.id}
-              onClick={() => onSelectCategory(category)}
-              type="button"
-              className={`group relative flex flex-col items-center gap-1 rounded-lg border p-2 transition ${
-                isSelected
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-border bg-background hover:bg-accent"
-              }`}
-            >
-              {isSelected && (
-                <div className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600">
-                  <Check className="h-2.5 w-2.5 text-white" />
-                </div>
-              )}
-
-              <div
-                className={`category-adaptive flex h-9 w-9 items-center justify-center rounded-lg bg-muted transition-transform duration-200 ${
-                  isSelected ? "scale-110" : "group-hover:scale-105"
-                }`}
-                style={
-                  adaptiveVars
-                    ? {
-                        ...adaptiveVars,
-                        backgroundColor: "var(--category-color)",
-                      }
-                    : undefined
-                }
-              >
-                <CategoryIcon
-                  iconName={category.icon}
-                  color={adaptiveVars ? "var(--category-contrast)" : undefined}
-                  size={18}
-                  showBackground={false}
-                  adaptToTheme={!adaptiveVars}
-                />
-              </div>
-
-              <p
-                className={`line-clamp-2 text-center text-xs transition-colors ${
+            <div key={category.id} className="group/cat relative">
+              <button
+                onClick={() => onSelectCategory(category)}
+                type="button"
+                className={`group relative flex h-full w-full flex-col items-center gap-1 rounded-lg border p-2 transition ${
                   isSelected
-                    ? "text-emerald-900 dark:text-emerald-300"
-                    : "text-foreground/80"
+                    ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+                    : "border-border bg-background hover:bg-accent"
                 }`}
               >
-                {category.name}
-              </p>
-            </button>
+                {isSelected && (
+                  <div className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600">
+                    <Check className="h-2.5 w-2.5 text-white" />
+                  </div>
+                )}
+
+                <div
+                  className={`category-adaptive flex h-9 w-9 items-center justify-center rounded-lg bg-muted transition-transform duration-200 ${
+                    isSelected ? "scale-110" : "group-hover:scale-105"
+                  }`}
+                  style={
+                    adaptiveVars
+                      ? {
+                          ...adaptiveVars,
+                          backgroundColor: "var(--category-color)",
+                        }
+                      : undefined
+                  }
+                >
+                  <CategoryIcon
+                    iconName={category.icon}
+                    color={
+                      adaptiveVars ? "var(--category-contrast)" : undefined
+                    }
+                    size={18}
+                    showBackground={false}
+                    adaptToTheme={!adaptiveVars}
+                  />
+                </div>
+
+                <p
+                  className={`line-clamp-2 text-center text-xs transition-colors ${
+                    isSelected
+                      ? "text-emerald-900 dark:text-emerald-300"
+                      : "text-foreground/80"
+                  }`}
+                >
+                  {category.name}
+                </p>
+              </button>
+
+              {isDeletable && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteCategory?.(category);
+                  }}
+                  aria-label={`Hapus kategori ${category.name}`}
+                  title="Hapus kategori"
+                  className={`absolute left-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background/95 text-muted-foreground shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:border-red-900 dark:hover:bg-red-950/60 dark:hover:text-red-400 ${
+                    isSelected
+                      ? "opacity-100"
+                      : "opacity-100 sm:opacity-0 sm:group-hover/cat:opacity-100"
+                  }`}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           );
         })}
 

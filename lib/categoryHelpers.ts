@@ -55,3 +55,32 @@ export function prepareScopedCategories(
 
   return { categories: sorted, groupCategoryCount };
 }
+
+export function canDeleteCategory(
+  category: Category,
+  options: {
+    userId?: string | null;
+    scope: Scope;
+    groupId?: string | null;
+    isGroupAdmin?: boolean;
+  }
+): boolean {
+  const { userId, scope, groupId, isGroupAdmin = false } = options;
+  if (!userId) return false;
+
+  if (category.group_id) {
+    if (scope !== "group" || !groupId || category.group_id !== groupId) {
+      return false;
+    }
+    if (category.owner_user_id) {
+      return category.owner_user_id === userId;
+    }
+    return isGroupAdmin;
+  }
+
+  if (category.owner_user_id) {
+    return category.owner_user_id === userId;
+  }
+
+  return false;
+}

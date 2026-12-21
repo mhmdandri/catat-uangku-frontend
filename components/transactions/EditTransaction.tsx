@@ -15,7 +15,7 @@ import { Label } from "../ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { LoaderIcon, TrendingDown, TrendingUp } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
-import { get, put } from "@/lib/axios";
+import { del, get, put } from "@/lib/axios";
 import axios from "axios";
 import { CategoryPicker } from "../CategoryPicker";
 import { useUser } from "../providers/UserProvider";
@@ -27,11 +27,15 @@ import type {
   TransactionType,
 } from "@/lib/types/transaction";
 import type { Category } from "@/lib/types/category";
-import { prepareScopedCategories } from "@/lib/categoryHelpers";
+import {
+  canDeleteCategory,
+  prepareScopedCategories,
+} from "@/lib/categoryHelpers";
 import type { Account, AccountListResponse } from "@/lib/types/account";
 import ExpenseForm from "./ExpenseForm";
 import IncomeForm from "./IncomeForm";
 import AddCategoryModal from "../categories/AddCategoryModal";
+import DialogDelete from "../DialogDelete";
 
 const buildInitialForm = (transaction?: Transaction | null) => ({
   account: transaction?.transaction_lines?.[0]?.account_id ?? "",
@@ -57,6 +61,7 @@ interface EditTransactionProps {
   transaction?: Transaction | null;
   onClose: () => void;
   onSubmit: () => void;
+  isGroupAdmin?: boolean;
 }
 
 const EditTransaction = ({
@@ -64,6 +69,7 @@ const EditTransaction = ({
   transaction,
   onClose,
   onSubmit,
+  isGroupAdmin = false,
 }: EditTransactionProps) => {
   const { isMobile } = useDeviceStore();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -80,6 +86,10 @@ const EditTransaction = ({
     Category | undefined
   >();
   const [showAddCategory, setShowAddCategory] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
+    null
+  );
+  const [isDeletingCategory, setIsDeletingCategory] = useState(false);
   const [formData, setFormData] = useState(() => buildInitialForm(transaction));
   const [groupId, setGroupId] = useState<string | null>(
     transaction?.group_id ?? null
@@ -177,6 +187,8 @@ const EditTransaction = ({
   useEffect(() => {
     if (!open) {
       setShowAddCategory(false);
+      setCategoryToDelete(null);
+      setIsDeletingCategory(false);
     }
   }, [open]);
 
@@ -219,6 +231,47 @@ const EditTransaction = ({
     },
     []
   );
+
+  const currentUserId = user?.data.id;
+
+  const checkCanDeleteCategory = useCallback(
+    (category: Category) =>
+      canDeleteCategory(category, {
+        userId: currentUserId,
+        scope: activeScope,
+        groupId: activeGroupId,
+        isGroupAdmin,
+      }),
+    [activeGroupId, activeScope, currentUserId, isGroupAdmin]
+  );
+
+  const handleConfirmDeleteCategory = useCallback(async () => {
+    if (!categoryToDelete || isDeletingCategory) return;
+    setIsDeletingCategory(true);
+    try {
+      const qs = categoryToDelete.group_id
+        ? `?group_id=${encodeURIComponent(categoryToDelete.group_id)}`
+        : "";
+      await del(`/categories/${categoryToDelete.id}${qs}`);
+      setCategories((prev) =>
+        prev.filter((item) => item.id !== categoryToDelete.id)
+      );
+      setSelectedCategory((prev) =>
+        prev?.id === categoryToDelete.id ? undefined : prev
+      );
+      toastSuccess("Kategori berhasil dihapus");
+      setCategoryToDelete(null);
+    } catch (error) {
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "category",
+          fallback: "Gagal menghapus kategori. Silakan coba lagi.",
+        })
+      );
+    } finally {
+      setIsDeletingCategory(false);
+    }
+  }, [categoryToDelete, isDeletingCategory]);
 
   const { categories: filteredCategories } = useMemo(
     () =>
@@ -287,6 +340,8 @@ const EditTransaction = ({
         data={filteredCategories}
         type={transactionType}
         onAddNew={handleOpenAddCategory}
+        canDeleteCategory={checkCanDeleteCategory}
+        onDeleteCategory={setCategoryToDelete}
         initialVisibleCount={3}
       />
     );
@@ -354,6 +409,20 @@ const EditTransaction = ({
         defaultType={transactionType}
         scope={activeScope}
         groupId={activeGroupId}
+      />
+      <DialogDelete
+        open={Boolean(categoryToDelete)}
+        title="Hapus kategori?"
+        description={
+          categoryToDelete
+            ? `Apakah Anda yakin ingin menghapus kategori "${categoryToDelete.name}"? Kategori yang sudah digunakan pada transaksi tidak dapat dihapus.`
+            : undefined
+        }
+        onClose={() => {
+          if (!isDeletingCategory) setCategoryToDelete(null);
+        }}
+        onDelete={() => void handleConfirmDeleteCategory()}
+        isLoading={isDeletingCategory}
       />
       <Sheet
         open={open}
