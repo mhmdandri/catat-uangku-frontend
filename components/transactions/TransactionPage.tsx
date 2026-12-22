@@ -24,7 +24,7 @@ import DialogDelete from "../DialogDelete";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 
-const TRANSACTION_PAGE_SIZE = 5;
+const TRANSACTION_PAGE_SIZE = 10;
 
 interface TransactionPageProps {
   initialUserId?: string;

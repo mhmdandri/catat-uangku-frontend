@@ -1,8 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Calendar, Edit, Plus, Trash2 } from "lucide-react";
+import { Calendar, Edit, LoaderIcon, Plus, Search, Trash2, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { CompactPagination } from "../ui/CompactPagination";
 import CategoryIcon from "../ui/CategoryIcon";
 import { Skeleton } from "../ui/skeleton";
@@ -19,6 +20,10 @@ type Props = {
   isActionDisabled?: boolean;
   filterType?: "all" | TransactionType;
   onFilterTypeChange?: (type: "all" | TransactionType) => void;
+  searchQuery?: string;
+  onChangeSearch?: (value: string) => void;
+  onSubmitSearch?: () => void;
+  onClearSearch?: () => void;
   pagination?: TransactionPagination;
   onPageChange?: (page: number) => void;
   onEdit?: (id: string) => void;
@@ -34,6 +39,10 @@ export default function TransactionList({
   isActionDisabled = false,
   filterType: filterTypeProp,
   onFilterTypeChange,
+  searchQuery = "",
+  onChangeSearch,
+  onSubmitSearch,
+  onClearSearch,
   pagination,
   onPageChange,
   onEdit,
@@ -45,6 +54,15 @@ export default function TransactionList({
     "all" | TransactionType
   >("all");
   const filterType = filterTypeProp ?? localFilterType;
+  const trimmedSearch = searchQuery.trim();
+
+  const handleClearSearch = () => {
+    if (onClearSearch) {
+      onClearSearch();
+      return;
+    }
+    onChangeSearch?.("");
+  };
 
   const handleFilterClick = (type: "all" | TransactionType) => {
     if (onFilterTypeChange) {
@@ -105,23 +123,62 @@ export default function TransactionList({
           )}
         </div>
 
-        <div className="grid w-full grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1 sm:inline-flex sm:w-fit">
-          {(["all", "income", "expense"] as const).map((type) => (
-            <Button
-              key={type}
-              type="button"
-              size="sm"
-              variant={filterType === type ? "default" : "ghost"}
-              onClick={() => handleFilterClick(type)}
-              className="h-8 w-full whitespace-nowrap px-1.5 text-[11px] font-medium sm:w-auto sm:px-3 sm:text-xs"
-            >
-              {type === "all"
-                ? "Semua"
-                : type === "income"
-                ? "Pemasukan"
-                : "Pengeluaran"}
-            </Button>
-          ))}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          {onChangeSearch && (
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="text"
+                enterKeyHint="search"
+                value={searchQuery}
+                onChange={(e) => onChangeSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    onSubmitSearch?.();
+                  }
+                }}
+                placeholder="Cari transaksi grup..."
+                aria-label="Cari transaksi grup"
+                className={
+                  searchQuery || isLoading
+                    ? "h-9 pl-9 pr-8 text-sm"
+                    : "h-9 pl-9 text-sm"
+                }
+              />
+              {isLoading ? (
+                <LoaderIcon className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+              ) : searchQuery ? (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
+          )}
+
+          <div className="grid w-full grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1 sm:inline-flex sm:w-fit">
+            {(["all", "income", "expense"] as const).map((type) => (
+              <Button
+                key={type}
+                type="button"
+                size="sm"
+                variant={filterType === type ? "default" : "ghost"}
+                onClick={() => handleFilterClick(type)}
+                className="h-8 w-full whitespace-nowrap px-1.5 text-[11px] font-medium sm:w-auto sm:px-3 sm:text-xs"
+              >
+                {type === "all"
+                  ? "Semua"
+                  : type === "income"
+                  ? "Pemasukan"
+                  : "Pengeluaran"}
+              </Button>
+            ))}
+          </div>
         </div>
       </CardHeader>
 
@@ -146,8 +203,22 @@ export default function TransactionList({
             </div>
           ))
         ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-            Belum ada transaksi pada periode ini
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+            <p>
+              {trimmedSearch
+                ? `Tidak ada transaksi yang cocok dengan "${trimmedSearch}"`
+                : "Belum ada transaksi pada periode ini"}
+            </p>
+            {trimmedSearch && onChangeSearch && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleClearSearch}
+              >
+                Hapus pencarian
+              </Button>
+            )}
           </div>
         ) : (
           filtered.map((t) => {

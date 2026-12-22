@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpDown,
+  ChevronRight,
   CreditCard,
   PiggyBank,
   TrendingDown,
@@ -18,10 +19,14 @@ import {
   CategoryExpenseChart,
   type CategoryExpenseChartItem,
 } from "@/components/dashboard/CategoryChart";
+import CategoryTransactionsDialog from "@/components/reports/CategoryTransactionsDialog";
+import EditTransaction from "@/components/transactions/EditTransaction";
+import DialogDelete from "@/components/DialogDelete";
 import CategoryIcon from "@/components/ui/CategoryIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Table,
   TableBody,
@@ -31,20 +36,28 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { accountTypeStyles, formatMoney } from "@/lib/accountHelpers";
+import { del } from "@/lib/axios";
 import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
+import { toastError, toastSuccess } from "@/lib/toast";
 import type { AccountType } from "@/lib/types/account";
 import type {
   CategoryBreakdownItem,
   GroupReport,
   PersonalReport,
 } from "@/lib/types/report";
+import type { Transaction } from "@/lib/types/transaction";
 
 type Props = {
   report: PersonalReport | GroupReport;
   periodLabel: string;
   isGroupReport?: boolean;
   groupHref?: string;
+  onTransactionMutated?: () => void | Promise<void>;
+  isRefreshing?: boolean;
 };
+
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 const ROLE_LABELS: Record<string, string> = {
   owner: "Owner",
@@ -82,14 +95,49 @@ export default function ReportBreakdownSection({
   periodLabel,
   isGroupReport = false,
   groupHref,
+  onTransactionMutated,
+  isRefreshing = false,
 }: Props) {
   const [categoryTab, setCategoryTab] = useState<"expense" | "income">(
     "expense"
   );
+  const [selectedCategoryKey, setSelectedCategoryKey] = useState<{
+    categoryId: string;
+    type: "expense" | "income";
+  } | null>(null);
+  const [editingTransaction, setEditingTransaction] =
+    useState<Transaction | null>(null);
+  const [deletingTransaction, setDeletingTransaction] =
+    useState<Transaction | null>(null);
+  const [isDeletingTransaction, setIsDeletingTransaction] = useState(false);
 
   const { summary } = report;
   const currency = summary.currency || "IDR";
   const isNetPositive = summary.net_cashflow >= 0;
+  const isGroupAdmin =
+    isGroupReport &&
+    "role" in report &&
+    (report.role === "owner" || report.role === "admin");
+
+  const handleConfirmDeleteTransaction = useCallback(async () => {
+    if (!deletingTransaction || isDeletingTransaction) return;
+    setIsDeletingTransaction(true);
+    try {
+      await del(`/transactions/${deletingTransaction.id}`);
+      setDeletingTransaction(null);
+      toastSuccess("Transaksi berhasil dihapus");
+      await onTransactionMutated?.();
+    } catch (error) {
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "transaction",
+          fallback: "Gagal menghapus transaksi. Silakan coba lagi.",
+        })
+      );
+    } finally {
+      setIsDeletingTransaction(false);
+    }
+  }, [deletingTransaction, isDeletingTransaction, onTransactionMutated]);
 
   const monthlyData = useMemo(
     () =>
@@ -111,14 +159,98 @@ export default function ReportBreakdownSection({
       ? report.expense_by_category
       : report.income_by_category;
 
-  const memberBreakdown =
-    "member_breakdown" in report ? report.member_breakdown : [];
+  const memberBreakdown = useMemo(
+    () => ("member_breakdown" in report ? report.member_breakdown : []),
+    [report]
+  );
 
-  const recentTransactions = report.transactions.slice(0, 15);
+  const memberNameById = useMemo(() => {
+    if (!isGroupReport || memberBreakdown.length === 0) return undefined;
+    return new Map(memberBreakdown.map((member) => [member.user_id, member.name]));
+  }, [isGroupReport, memberBreakdown]);
+
+  const selectedCategory = useMemo(() => {
+    if (!selectedCategoryKey) return null;
+    const list =
+      selectedCategoryKey.type === "expense"
+        ? report.expense_by_category
+        : report.income_by_category;
+    return (
+      list.find((item) => item.category_id === selectedCategoryKey.categoryId) ??
+      null
+    );
+  }, [
+    report.expense_by_category,
+    report.income_by_category,
+    selectedCategoryKey,
+  ]);
+
+  const selectedCategoryTransactions = useMemo(() => {
+    if (!selectedCategory) return [];
+    return report.transactions.filter((tx) => {
+      if (tx.is_transfer || tx.type !== selectedCategory.type) return false;
+      const effectiveCategoryId =
+        tx.category_id && tx.category_id !== NIL_UUID
+          ? tx.category_id
+          : tx.category?.id || NIL_UUID;
+      return effectiveCategoryId === selectedCategory.category_id;
+    });
+  }, [report.transactions, selectedCategory]);
+
+  const periodTransactions = report.transactions;
   const detailLink = groupHref ?? "/dashboard/transactions";
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      <CategoryTransactionsDialog
+        key={
+          selectedCategory
+            ? `${selectedCategory.type}:${selectedCategory.category_id}`
+            : "closed"
+        }
+        open={
+          Boolean(selectedCategory) &&
+          !editingTransaction &&
+          !deletingTransaction
+        }
+        onClose={() => setSelectedCategoryKey(null)}
+        category={selectedCategory}
+        transactions={selectedCategoryTransactions}
+        currency={currency}
+        periodLabel={periodLabel}
+        memberNameById={memberNameById}
+        detailLink={detailLink}
+        onEdit={(tx) => setEditingTransaction(tx)}
+        onDelete={(tx) => setDeletingTransaction(tx)}
+        isActionDisabled={isRefreshing || isDeletingTransaction}
+      />
+      <EditTransaction
+        open={Boolean(editingTransaction)}
+        transaction={editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+        onSubmit={() => {
+          void onTransactionMutated?.();
+        }}
+        isGroupAdmin={isGroupAdmin}
+      />
+      <DialogDelete
+        open={Boolean(deletingTransaction)}
+        title="Hapus Transaksi"
+        description={
+          deletingTransaction
+            ? `Apakah Anda yakin ingin menghapus transaksi "${
+                deletingTransaction.title ||
+                deletingTransaction.description ||
+                "ini"
+              }"? Tindakan ini tidak dapat dibatalkan.`
+            : "Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan."
+        }
+        onClose={() => {
+          if (!isDeletingTransaction) setDeletingTransaction(null);
+        }}
+        onDelete={() => void handleConfirmDeleteTransaction()}
+        isLoading={isDeletingTransaction}
+      />
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <TitleCard
@@ -246,9 +378,16 @@ export default function ReportBreakdownSection({
               </div>
             ) : (
               activeCategories.map((cat) => (
-                <div
+                <button
                   key={cat.category_id}
-                  className="space-y-2 rounded-xl border border-border/70 p-3"
+                  type="button"
+                  onClick={() =>
+                    setSelectedCategoryKey({
+                      categoryId: cat.category_id,
+                      type: cat.type,
+                    })
+                  }
+                  className="group w-full cursor-pointer space-y-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-emerald-500/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -268,15 +407,18 @@ export default function ReportBreakdownSection({
                         </p>
                       </div>
                     </div>
-                    <span
-                      className={`shrink-0 text-sm font-semibold tabular-nums ${
-                        categoryTab === "income"
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-red-600 dark:text-red-400"
-                      }`}
-                    >
-                      {formatMoney(cat.amount, currency)}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={`text-sm font-semibold tabular-nums ${
+                          categoryTab === "income"
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-red-600 dark:text-red-400"
+                        }`}
+                      >
+                        {formatMoney(cat.amount, currency)}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    </div>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
@@ -288,7 +430,7 @@ export default function ReportBreakdownSection({
                       }}
                     />
                   </div>
-                </div>
+                </button>
               ))
             )}
           </CardContent>
@@ -455,157 +597,155 @@ export default function ReportBreakdownSection({
           </Link>
         </CardHeader>
         <CardContent className="px-4 sm:px-6">
-          {recentTransactions.length === 0 ? (
+          {periodTransactions.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
               Tidak ada transaksi pada periode {periodLabel}
             </div>
           ) : (
             <>
               {/* Mobile Cards */}
-              <div className="space-y-2.5 md:hidden">
-                {recentTransactions.map((tx) => {
-                  const isIncome = tx.type === "income";
-                  const accName = tx.transaction_lines?.[0]?.account_name;
-                  return (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <CategoryIcon
-                          iconName={tx.category?.icon}
-                          color={tx.category?.color}
-                          size={18}
-                          showBackground
-                          className="shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate text-sm font-medium text-foreground">
-                              {tx.title || tx.description || "-"}
-                            </p>
-                            {tx.is_transfer && (
-                              <Badge
-                                variant="outline"
-                                className="shrink-0 px-1.5 py-0 text-[10px]"
-                              >
-                                Transfer
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {[tx.date, tx.category?.name, accName]
-                              .filter(Boolean)
-                              .join(" • ")}
-                          </p>
-                        </div>
-                      </div>
-                      <span
-                        className={`shrink-0 text-sm font-semibold tabular-nums ${
-                          tx.is_transfer
-                            ? "text-muted-foreground"
-                            : isIncome
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-red-600 dark:text-red-400"
-                        }`}
+              <ScrollArea className="w-full md:hidden [&_[data-slot=scroll-area-viewport]]:max-h-[420px] [&_[data-slot=scroll-area-viewport]>div]:!block">
+                <div className="space-y-2.5 pr-3">
+                  {periodTransactions.map((tx) => {
+                    const isIncome = tx.type === "income";
+                    const accName = tx.transaction_lines?.[0]?.account_name;
+                    return (
+                      <div
+                        key={tx.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"
                       >
-                        {isIncome ? "+" : "-"}
-                        {formatMoney(Math.abs(tx.total_amount ?? 0), currency)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <CategoryIcon
+                            iconName={tx.category?.icon}
+                            color={tx.category?.color}
+                            size={18}
+                            showBackground
+                            className="shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate text-sm font-medium text-foreground">
+                                {tx.title || tx.description || "-"}
+                              </p>
+                              {tx.is_transfer && (
+                                <Badge
+                                  variant="outline"
+                                  className="shrink-0 px-1.5 py-0 text-[10px]"
+                                >
+                                  Transfer
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {[tx.date, tx.category?.name, accName]
+                                .filter(Boolean)
+                                .join(" • ")}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 text-sm font-semibold tabular-nums ${
+                            tx.is_transfer
+                              ? "text-muted-foreground"
+                              : isIncome
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-red-600 dark:text-red-400"
+                          }`}
+                        >
+                          {isIncome ? "+" : "-"}
+                          {formatMoney(Math.abs(tx.total_amount ?? 0), currency)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
 
               {/* Desktop Table */}
-              <div className="hidden overflow-x-auto md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead>Tanggal</TableHead>
-                      <TableHead>Deskripsi</TableHead>
-                      <TableHead>Kategori</TableHead>
-                      <TableHead>Rekening</TableHead>
-                      <TableHead className="text-right">Nominal</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recentTransactions.map((tx) => {
-                      const isIncome = tx.type === "income";
-                      return (
-                        <TableRow key={tx.id}>
-                          <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                            {tx.date}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2.5">
-                              <CategoryIcon
-                                iconName={tx.category?.icon}
-                                color={tx.category?.color}
-                                size={18}
-                                showBackground
-                                className="shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <p className="truncate text-sm font-medium text-foreground">
-                                    {tx.title || "-"}
-                                  </p>
-                                  {tx.is_transfer && (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px]"
-                                    >
-                                      Transfer
-                                    </Badge>
+              <ScrollArea className="hidden w-full md:block [&_[data-slot=scroll-area-viewport]]:max-h-[420px] [&_[data-slot=scroll-area-viewport]>div]:!block [&_[data-slot=table-container]]:overflow-visible">
+                <div className="pr-3">
+                  <Table>
+                    <TableHeader className="sticky top-0 z-10 bg-card">
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableHead>Tanggal</TableHead>
+                        <TableHead>Deskripsi</TableHead>
+                        <TableHead>Kategori</TableHead>
+                        <TableHead>Rekening</TableHead>
+                        <TableHead className="text-right">Nominal</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {periodTransactions.map((tx) => {
+                        const isIncome = tx.type === "income";
+                        return (
+                          <TableRow key={tx.id}>
+                            <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
+                              {tx.date}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2.5">
+                                <CategoryIcon
+                                  iconName={tx.category?.icon}
+                                  color={tx.category?.color}
+                                  size={18}
+                                  showBackground
+                                  className="shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="truncate text-sm font-medium text-foreground">
+                                      {tx.title || "-"}
+                                    </p>
+                                    {tx.is_transfer && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px]"
+                                      >
+                                        Transfer
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {tx.description && (
+                                    <p className="truncate text-xs text-muted-foreground">
+                                      {tx.description}
+                                    </p>
                                   )}
                                 </div>
-                                {tx.description && (
-                                  <p className="truncate text-xs text-muted-foreground">
-                                    {tx.description}
-                                  </p>
-                                )}
                               </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
-                              {tx.category?.name || "-"}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {tx.transaction_lines?.[0]?.account_name || "-"}
-                          </TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums">
-                            <span
-                              className={
-                                tx.is_transfer
-                                  ? "text-muted-foreground"
-                                  : isIncome
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : "text-red-600 dark:text-red-400"
-                              }
-                            >
-                              {isIncome ? "+" : "-"}
-                              {formatMoney(
-                                Math.abs(tx.total_amount ?? 0),
-                                currency
-                              )}
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              {report.transactions.length > recentTransactions.length && (
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Menampilkan {recentTransactions.length} dari{" "}
-                  {report.transactions.length} transaksi. Export CSV untuk
-                  melihat seluruh rincian periode ini.
-                </p>
-              )}
+                            </TableCell>
+                            <TableCell>
+                              <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                                {tx.category?.name || "-"}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-sm text-muted-foreground">
+                              {tx.transaction_lines?.[0]?.account_name || "-"}
+                            </TableCell>
+                            <TableCell className="text-right font-semibold tabular-nums">
+                              <span
+                                className={
+                                  tx.is_transfer
+                                    ? "text-muted-foreground"
+                                    : isIncome
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-red-600 dark:text-red-400"
+                                }
+                              >
+                                {isIncome ? "+" : "-"}
+                                {formatMoney(
+                                  Math.abs(tx.total_amount ?? 0),
+                                  currency
+                                )}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
             </>
           )}
         </CardContent>

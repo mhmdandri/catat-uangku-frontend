@@ -110,20 +110,26 @@ export default function GroupDetailView({ groupId }: Props) {
   const [txFilterType, setTxFilterType] = useState<"all" | TransactionType>(
     "all",
   );
+  const [txSearchQuery, setTxSearchQuery] = useState("");
   const [txPagination, setTxPagination] = useState<TransactionPagination>({
     page: 1,
     limit: GROUP_TX_PAGE_SIZE,
     total_items: 0,
     total_pages: 0,
   });
+  const txRequestIdRef = useRef(0);
+  const lastSubmittedSearchRef = useRef("");
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const txQueryRef = useRef<{
     dateRange: DateRange;
     page: number;
     filterType: "all" | TransactionType;
+    searchQuery: string;
   }>({
     dateRange: {},
     page: 1,
     filterType: "all",
+    searchQuery: "",
   });
 
   useEffect(() => {
@@ -131,8 +137,9 @@ export default function GroupDetailView({ groupId }: Props) {
       dateRange,
       page: txPage,
       filterType: txFilterType,
+      searchQuery: txSearchQuery,
     };
-  }, [dateRange, txFilterType, txPage]);
+  }, [dateRange, txFilterType, txPage, txSearchQuery]);
 
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
@@ -156,11 +163,14 @@ export default function GroupDetailView({ groupId }: Props) {
       range: DateRange,
       page: number,
       filterType: "all" | TransactionType,
+      search: string,
     ) => {
       const params = new URLSearchParams();
       if (range?.start) params.set("start_date", range.start);
       if (range?.end) params.set("end_date", range.end);
       if (filterType !== "all") params.set("type", filterType);
+      const trimmedSearch = search.trim();
+      if (trimmedSearch) params.set("q", trimmedSearch);
       params.set("page", String(page));
       params.set("limit", String(GROUP_TX_PAGE_SIZE));
       return `?${params.toString()}`;
@@ -250,10 +260,14 @@ export default function GroupDetailView({ groupId }: Props) {
       targetRange: DateRange,
       targetPage: number,
       targetType: "all" | TransactionType,
+      targetSearch: string,
+      reqId?: number,
     ) => {
+      lastSubmittedSearchRef.current = targetSearch.trim();
       const initialRes = await get<TransactionListResponse>(
-        `/transactions/group/${groupId}${buildTxQuery(targetRange, targetPage, targetType)}`,
+        `/transactions/group/${groupId}${buildTxQuery(targetRange, targetPage, targetType, targetSearch)}`,
       );
+      if (reqId !== undefined && reqId !== txRequestIdRef.current) return;
       const pagination = applyPaginatedTxResponse(initialRes, targetPage);
       if (pagination.total_pages > 0 && targetPage > pagination.total_pages) {
         const clampedPage = pagination.total_pages;
@@ -262,10 +276,12 @@ export default function GroupDetailView({ groupId }: Props) {
           dateRange: targetRange,
           page: clampedPage,
           filterType: targetType,
+          searchQuery: targetSearch,
         };
         const clampedRes = await get<TransactionListResponse>(
-          `/transactions/group/${groupId}${buildTxQuery(targetRange, clampedPage, targetType)}`,
+          `/transactions/group/${groupId}${buildTxQuery(targetRange, clampedPage, targetType, targetSearch)}`,
         );
+        if (reqId !== undefined && reqId !== txRequestIdRef.current) return;
         applyPaginatedTxResponse(clampedRes, clampedPage);
       }
     },
@@ -277,24 +293,37 @@ export default function GroupDetailView({ groupId }: Props) {
       range?: DateRange;
       page?: number;
       type?: "all" | TransactionType;
+      search?: string;
     }) => {
       const current = txQueryRef.current;
       const targetRange = overrides?.range ?? current.dateRange;
       const targetPage = overrides?.page ?? current.page;
       const targetType = overrides?.type ?? current.filterType;
+      const targetSearch = overrides?.search ?? current.searchQuery;
 
+      const reqId = ++txRequestIdRef.current;
       setIsTxRefreshing(true);
       try {
-        await fetchGroupTransactionsPage(targetRange, targetPage, targetType);
-      } catch (err) {
-        toastError(
-          getFriendlyErrorMessage(err, {
-            context: "transaction",
-            fallback: "Gagal memuat transaksi grup. Silakan coba lagi.",
-          })
+        await fetchGroupTransactionsPage(
+          targetRange,
+          targetPage,
+          targetType,
+          targetSearch,
+          reqId,
         );
+      } catch (err) {
+        if (reqId === txRequestIdRef.current) {
+          toastError(
+            getFriendlyErrorMessage(err, {
+              context: "transaction",
+              fallback: "Gagal memuat transaksi grup. Silakan coba lagi.",
+            })
+          );
+        }
       } finally {
-        setIsTxRefreshing(false);
+        if (reqId === txRequestIdRef.current) {
+          setIsTxRefreshing(false);
+        }
       }
     },
     [fetchGroupTransactionsPage],
@@ -305,18 +334,27 @@ export default function GroupDetailView({ groupId }: Props) {
       range?: DateRange;
       page?: number;
       type?: "all" | TransactionType;
+      search?: string;
     }) => {
       if (!user?.data?.id) return;
       const current = txQueryRef.current;
       const targetRange = overrides?.range ?? current.dateRange;
       const targetPage = overrides?.page ?? current.page;
       const targetType = overrides?.type ?? current.filterType;
+      const targetSearch = overrides?.search ?? current.searchQuery;
+      const reqId = ++txRequestIdRef.current;
 
       setFetchError(null);
       try {
         const [groupRes, , accRes] = await Promise.all([
           get<GroupDetailResponse>(`/groups/${groupId}`),
-          fetchGroupTransactionsPage(targetRange, targetPage, targetType),
+          fetchGroupTransactionsPage(
+            targetRange,
+            targetPage,
+            targetType,
+            targetSearch,
+            reqId,
+          ),
           get<AccountListResponse>(`/accounts/user/${user.data.id}`),
         ]);
 
@@ -401,6 +439,71 @@ export default function GroupDetailView({ groupId }: Props) {
     filterEndDate.length > 0 &&
     new Date(filterEndDate) < new Date(filterStartDate);
 
+  const cancelPendingSearch = useCallback(() => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+  }, []);
+
+  const executeSearch = useCallback(
+    (nextSearch: string) => {
+      cancelPendingSearch();
+      setTxPage(1);
+      txQueryRef.current = {
+        ...txQueryRef.current,
+        page: 1,
+        searchQuery: nextSearch,
+      };
+      void fetchTransactions({ page: 1, search: nextSearch });
+    },
+    [cancelPendingSearch, fetchTransactions],
+  );
+
+  const handleSearchSubmit = useCallback(() => {
+    executeSearch(txSearchQuery);
+  }, [executeSearch, txSearchQuery]);
+
+  const handleClearSearch = useCallback(() => {
+    setTxSearchQuery("");
+    if (lastSubmittedSearchRef.current !== "") {
+      executeSearch("");
+    } else {
+      cancelPendingSearch();
+    }
+  }, [cancelPendingSearch, executeSearch]);
+
+  useEffect(() => {
+    const trimmed = txSearchQuery.trim();
+    if (trimmed === lastSubmittedSearchRef.current) {
+      cancelPendingSearch();
+      return;
+    }
+    if (isInitialLoading || !user?.data?.id) return;
+
+    cancelPendingSearch();
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null;
+      setTxPage(1);
+      txQueryRef.current = {
+        ...txQueryRef.current,
+        page: 1,
+        searchQuery: txSearchQuery,
+      };
+      void fetchTransactions({ page: 1, search: txSearchQuery });
+    }, 300);
+
+    return () => {
+      cancelPendingSearch();
+    };
+  }, [
+    cancelPendingSearch,
+    fetchTransactions,
+    isInitialLoading,
+    txSearchQuery,
+    user?.data?.id,
+  ]);
+
   const handleOpenDateFilter = () => {
     setFilterStartDate(dateRange.start ?? "");
     setFilterEndDate(dateRange.end ?? "");
@@ -408,6 +511,7 @@ export default function GroupDetailView({ groupId }: Props) {
   };
 
   const handleApplyDateFilter = () => {
+    cancelPendingSearch();
     const nextRange: DateRange = {
       start: filterStartDate || undefined,
       end: filterEndDate || undefined,
@@ -415,6 +519,7 @@ export default function GroupDetailView({ groupId }: Props) {
     setDateRange(nextRange);
     setTxPage(1);
     txQueryRef.current = {
+      ...txQueryRef.current,
       dateRange: nextRange,
       page: 1,
       filterType: txFilterType,
@@ -424,11 +529,13 @@ export default function GroupDetailView({ groupId }: Props) {
   };
 
   const handleResetDateFilter = () => {
+    cancelPendingSearch();
     setFilterStartDate("");
     setFilterEndDate("");
     setDateRange({});
     setTxPage(1);
     txQueryRef.current = {
+      ...txQueryRef.current,
       dateRange: {},
       page: 1,
       filterType: txFilterType,
@@ -438,9 +545,11 @@ export default function GroupDetailView({ groupId }: Props) {
   };
 
   const handleFilterTypeChange = (nextType: "all" | TransactionType) => {
+    cancelPendingSearch();
     setTxFilterType(nextType);
     setTxPage(1);
     txQueryRef.current = {
+      ...txQueryRef.current,
       dateRange,
       page: 1,
       filterType: nextType,
@@ -458,6 +567,7 @@ export default function GroupDetailView({ groupId }: Props) {
     }
     setTxPage(nextPage);
     txQueryRef.current = {
+      ...txQueryRef.current,
       dateRange,
       page: nextPage,
       filterType: txFilterType,
@@ -671,6 +781,7 @@ export default function GroupDetailView({ groupId }: Props) {
   const refreshFromFirstPage = useCallback(() => {
     setTxPage(1);
     txQueryRef.current = {
+      ...txQueryRef.current,
       dateRange,
       page: 1,
       filterType: txFilterType,
@@ -945,6 +1056,10 @@ export default function GroupDetailView({ groupId }: Props) {
               isActionDisabled={isMutating || isTxRefreshing}
               filterType={txFilterType}
               onFilterTypeChange={handleFilterTypeChange}
+              searchQuery={txSearchQuery}
+              onChangeSearch={setTxSearchQuery}
+              onSubmitSearch={handleSearchSubmit}
+              onClearSearch={handleClearSearch}
               pagination={txPagination}
               onPageChange={handlePageChange}
               onEdit={(id) => {

@@ -65,7 +65,7 @@ export default function Loading() {
               <Skeleton className="h-4 w-16 justify-self-end" />
             </div>
 
-            {[...Array(5)].map((_, idx) => (
+            {[...Array(10)].map((_, idx) => (
               <div
                 key={idx}
                 className="grid grid-cols-[140px_1fr_140px_140px_140px_120px] items-center gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-3"

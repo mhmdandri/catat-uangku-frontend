@@ -434,6 +434,8 @@ export default function ReportsPage() {
                 <ReportBreakdownSection
                   report={reportData.personal}
                   periodLabel={reportData.period.label}
+                  onTransactionMutated={() => fetchReport(dateRange)}
+                  isRefreshing={isRefreshing}
                 />
               </div>
             )}
@@ -544,6 +546,8 @@ export default function ReportsPage() {
                       periodLabel={reportData.period.label}
                       isGroupReport
                       groupHref={`/dashboard/groups/${activeGroupReport.group_id}`}
+                      onTransactionMutated={() => fetchReport(dateRange)}
+                      isRefreshing={isRefreshing}
                     />
                   </div>
                 )}

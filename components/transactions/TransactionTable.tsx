@@ -72,7 +72,7 @@ export default function TransactionTable({
 
             <TableBody>
               {isLoading
-                ? Array.from({ length: 5 }).map((_, idx) => (
+                ? Array.from({ length: 10 }).map((_, idx) => (
                     <TableRow key={`skeleton-${idx}`}>
                       <TableCell>
                         <div className="flex items-center gap-2">

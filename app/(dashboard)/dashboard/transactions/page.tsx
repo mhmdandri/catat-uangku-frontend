@@ -7,7 +7,7 @@ import React from "react";
 const getTrx = async () => {
   const user = await serverGet<AuthMeResponse>("/auth/me");
   const res = await serverGet<TransactionListResponse>(
-    `/transactions/user/${user.data.id}?page=1&limit=5`
+    `/transactions/user/${user.data.id}?page=1&limit=10`
   );
   return { ...res, userId: user.data.id };
 };
