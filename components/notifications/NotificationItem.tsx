@@ -79,11 +79,11 @@ export function NotificationItem({
       }}
       className={cn(
         "group relative flex w-full items-start gap-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 cursor-pointer",
-        isCompact ? "px-3.5 py-3" : "rounded-xl border border-border p-3.5 sm:p-4",
+        isCompact ? "px-3.5 py-3" : "px-4 py-3.5 sm:px-6 sm:py-4",
         !item.is_read
           ? isCompact
             ? "bg-emerald-50/50 hover:bg-emerald-50/80 dark:bg-emerald-950/25 dark:hover:bg-emerald-950/40"
-            : "border-emerald-200/80 bg-emerald-50/40 hover:bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/35"
+            : "bg-emerald-50/40 hover:bg-emerald-50/70 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/35"
           : isCompact
           ? "bg-card hover:bg-accent/50"
           : "bg-card hover:bg-accent/40",
@@ -119,7 +119,12 @@ export function NotificationItem({
             </p>
           </div>
           {relativeTime && (
-            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            <span
+              className={cn(
+                "shrink-0 text-[11px] text-muted-foreground tabular-nums",
+                !isCompact && "md:hidden"
+              )}
+            >
               {relativeTime}
             </span>
           )}
@@ -180,7 +185,7 @@ export function NotificationItem({
         )}
 
         {!isCompact && (onMarkRead || onDelete) && (
-          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 md:hidden">
             {!item.is_read && onMarkRead && (
               <Button
                 type="button"
@@ -218,6 +223,57 @@ export function NotificationItem({
           </div>
         )}
       </div>
+
+      {!isCompact && (relativeTime || onMarkRead || onDelete) && (
+        <div className="hidden shrink-0 flex-col items-end justify-between gap-2 self-stretch md:flex">
+          {relativeTime ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {relativeTime}
+            </span>
+          ) : (
+            <span />
+          )}
+
+          {(onMarkRead || onDelete) && (
+            <div className="flex items-center gap-1">
+              {!item.is_read && onMarkRead && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isBusy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMarkRead(item);
+                  }}
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Tandai dibaca
+                </Button>
+              )}
+              {onDelete && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isBusy}
+                  aria-label="Hapus notifikasi"
+                  title="Hapus notifikasi"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(item);
+                  }}
+                  className="h-7 px-2 text-xs text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -369,7 +369,7 @@ export default function ReportBreakdownSection({
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-3 px-4 sm:px-6">
+          <CardContent className="px-4 sm:px-6">
             {activeCategories.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
                 Belum ada{" "}
@@ -377,61 +377,65 @@ export default function ReportBreakdownSection({
                 periode {periodLabel}
               </div>
             ) : (
-              activeCategories.map((cat) => (
-                <button
-                  key={cat.category_id}
-                  type="button"
-                  onClick={() =>
-                    setSelectedCategoryKey({
-                      categoryId: cat.category_id,
-                      type: cat.type,
-                    })
-                  }
-                  className="group w-full cursor-pointer space-y-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-emerald-500/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <CategoryIcon
-                        iconName={cat.icon}
-                        color={cat.color}
-                        size={18}
-                        showBackground
-                        className="shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {cat.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {cat.transaction_count} transaksi • {cat.percentage}%
-                        </p>
+              <ScrollArea className="w-full [&_[data-slot=scroll-area-viewport]]:max-h-[420px] [&_[data-slot=scroll-area-viewport]>div]:!block">
+                <div className="space-y-3 py-0.5 pr-3">
+                  {activeCategories.map((cat) => (
+                    <button
+                      key={cat.category_id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCategoryKey({
+                          categoryId: cat.category_id,
+                          type: cat.type,
+                        })
+                      }
+                      className="group w-full cursor-pointer space-y-2 rounded-xl border border-border/70 p-3 text-left transition hover:border-emerald-500/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <CategoryIcon
+                            iconName={cat.icon}
+                            color={cat.color}
+                            size={18}
+                            showBackground
+                            className="shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-foreground">
+                              {cat.name}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {cat.transaction_count} transaksi • {cat.percentage}%
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span
+                            className={`text-sm font-semibold tabular-nums ${
+                              categoryTab === "income"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-red-600 dark:text-red-400"
+                            }`}
+                          >
+                            {formatMoney(cat.amount, currency)}
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span
-                        className={`text-sm font-semibold tabular-nums ${
-                          categoryTab === "income"
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-red-600 dark:text-red-400"
-                        }`}
-                      >
-                        {formatMoney(cat.amount, currency)}
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                    </div>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="category-adaptive h-full rounded-full transition-all"
-                      style={{
-                        ...getAdaptiveCategoryColorVars(cat.color || "#10b981"),
-                        width: `${Math.min(Math.max(cat.percentage, 2), 100)}%`,
-                        backgroundColor: "var(--category-color)",
-                      }}
-                    />
-                  </div>
-                </button>
-              ))
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="category-adaptive h-full rounded-full transition-all"
+                          style={{
+                            ...getAdaptiveCategoryColorVars(cat.color || "#10b981"),
+                            width: `${Math.min(Math.max(cat.percentage, 2), 100)}%`,
+                            backgroundColor: "var(--category-color)",
+                          }}
+                        />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </ScrollArea>
             )}
           </CardContent>
         </Card>
