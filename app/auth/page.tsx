@@ -1,5 +1,5 @@
 import Login from "@/components/auth/Login";
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { siteConfig } from "@/lib/site";
 
@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 
 const LoginPage = () => {
   return (
-    <>
+    <Suspense fallback={null}>
       <Login />
-    </>
+    </Suspense>
   );
 };
 
