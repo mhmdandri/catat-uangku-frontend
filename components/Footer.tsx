@@ -1,6 +1,7 @@
-import { Facebook, Instagram, Twitter, Wallet } from "lucide-react";
+import { Facebook, Instagram, Twitter } from "lucide-react";
 import Link from "next/link";
 import React from "react";
+import { BrandLogo } from "./BrandLogo";
 
 const Footer = () => {
   return (
@@ -12,13 +13,8 @@ const Footer = () => {
       <div className="mx-auto max-w-7xl">
         <div className="grid gap-10 lg:grid-cols-4">
           <div className="lg:col-span-2 text-center lg:text-left">
-            <div className="mb-4 flex items-center justify-center lg:justify-start gap-2">
-              <div className="rounded-xl bg-emerald-600 p-2">
-                <Wallet className="h-6 w-6 text-white" />
-              </div>
-              <span className="text-xl sm:text-2xl text-emerald-600 dark:text-emerald-400">
-                catatUangku
-              </span>
+            <div className="mb-4 flex items-center justify-center lg:justify-start">
+              <BrandLogo size="md" />
             </div>
             <p className="mb-5 text-sm sm:text-base text-gray-600 dark:text-zinc-400">
               Aplikasi pencatatan keuangan yang membantu kamu mengelola uang
@@ -80,7 +76,7 @@ const Footer = () => {
           </div>
         </div>
         <div className="mt-10 sm:mt-12 border-t border-gray-200 dark:border-zinc-800 pt-6 sm:pt-8 text-center text-sm sm:text-base text-gray-600 dark:text-zinc-400">
-          <p>&copy; 2025 catatUangku. All rights reserved.</p>
+          <p>&copy; 2026 Natakas. All rights reserved.</p>
         </div>
       </div>
     </footer>

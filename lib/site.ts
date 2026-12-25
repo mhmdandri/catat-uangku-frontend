@@ -13,13 +13,14 @@ export function getSiteUrl() {
 }
 
 export const siteConfig = {
-  name: "catatUangku",
-  title: "catatUangku - Aplikasi pencatat keuangan pribadi",
+  name: "Natakas",
+  title: "Natakas - Aplikasi pencatat keuangan pribadi",
   tagline: "Kelola Keuangan Lebih Mudah dan Terorganisir",
   description:
-    "Catat pemasukan dan pengeluaran, pantau anggaran, dan capai tujuan finansial dengan catatUangku.",
+    "Catat pemasukan dan pengeluaran, pantau anggaran, dan capai tujuan finansial dengan Natakas.",
   locale: "id_ID",
   keywords: [
+    "natakas",
     "catat keuangan",
     "pencatat keuangan",
     "keuangan pribadi",

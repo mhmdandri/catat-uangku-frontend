@@ -7,11 +7,11 @@ import {
   BarChart3,
   CreditCard,
   Bell,
-  Wallet,
   Users,
 } from "lucide-react";
 import clsx from "clsx";
 import { Skeleton } from "../../ui/skeleton";
+import { BrandLogo } from "@/components/BrandLogo";
 import { ProfileDropdown } from "@/components/profile/ProfileDropdown";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { useNotificationStore } from "@/store/useNotificationStore";
@@ -66,15 +66,10 @@ export function Sidebar({
   return (
     <aside className="hidden w-64 border-r border-b border-border bg-card lg:block text-foreground">
       <div className="flex h-full flex-col">
-        <div className="border-b border-border p-6">
-          <div className="flex items-center gap-2">
-            <div className="rounded-xl bg-emerald-600 p-2">
-              <Wallet className="h-6 w-6 text-white" />
-            </div>
-            <span className="text-xl text-emerald-600 dark:text-emerald-400">
-              catatUangku
-            </span>
-          </div>
+        <div className="border-b border-border px-6 py-5">
+          <Link href="/dashboard" className="inline-flex items-center">
+            <BrandLogo size="md" priority />
+          </Link>
         </div>
         <nav className="flex-1 space-y-1 p-4">
           {navItems.map((item) => {

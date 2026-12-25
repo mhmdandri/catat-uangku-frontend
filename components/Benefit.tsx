@@ -21,10 +21,10 @@ const Benefit = () => {
           </div>
           <div className="order-1 lg:order-2 text-center lg:text-left">
             <h2 className="mb-4 sm:mb-6 text-2xl sm:text-3xl lg:text-4xl text-gray-900 dark:text-zinc-100">
-              Kenapa Harus Menggunakan catatUangku?
+              Kenapa Harus Menggunakan Natakas?
             </h2>
             <p className="mb-6 sm:mb-8 text-base sm:text-lg lg:text-xl text-gray-600 dark:text-zinc-400">
-              Lebih dari sekadar mencatat transaksi, catatUangku membantu kamu
+              Lebih dari sekadar mencatat transaksi, Natakas membantu kamu
               memahami pola keuangan dan membuat keputusan finansial yang lebih
               baik.
             </p>

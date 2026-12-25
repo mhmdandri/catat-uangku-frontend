@@ -5,7 +5,6 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppToastContainer } from "@/components/AppToastContainer";
 import { ProgressBarProvider } from "@/components/ProgressBarProvider";
-import Loading from "@/app/loading";
 import { siteConfig } from "@/lib/site";
 const inter = Inter({
   variable: "--font-inter",
@@ -82,7 +81,6 @@ export default function RootLayout({
         >
           <ProgressBarProvider />
           <AppToastContainer />
-          <Loading />
           {children}
         </ThemeProvider>
       </body>

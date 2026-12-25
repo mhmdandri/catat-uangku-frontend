@@ -24,7 +24,7 @@ const CTA = () => {
             </h2>
             <p className="mb-6 sm:mb-8 text-base sm:text-lg lg:text-xl text-emerald-100 dark:text-emerald-200">
               Bergabunglah dengan ribuan pengguna yang sudah merasakan manfaat
-              catatUangku
+              Natakas
             </p>
             <div className="mx-auto flex w-full max-w-md flex-col justify-center gap-3 sm:max-w-none sm:w-auto sm:flex-row sm:gap-4">
               <button

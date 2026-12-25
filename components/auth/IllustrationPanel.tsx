@@ -8,7 +8,7 @@ const IllustrationPanel: React.FC = () => (
       </h3>
       <p className="mb-8 text-base xl:text-xl text-emerald-100">
         Bergabunglah dengan ribuan pengguna yang sudah merasakan kemudahan
-        mengelola keuangan dengan catatUangku.
+        mengelola keuangan dengan Natakas.
       </p>
       <div className="space-y-4">
         <div className="flex items-start gap-3">

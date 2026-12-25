@@ -1,6 +1,7 @@
-import { ArrowRight, Wallet } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import React from "react";
+import { BrandLogo } from "./BrandLogo";
 
 const Hero = () => {
   return (
@@ -13,13 +14,9 @@ const Hero = () => {
     >
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-6 sm:mb-8 flex items-center gap-3">
-            <div className="rounded-2xl bg-emerald-600 p-2.5 sm:p-3 shadow-sm">
-              <Wallet className="h-8 w-8 sm:h-10 sm:w-10 text-white" />
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl text-emerald-600 dark:text-emerald-400">
-              catatUangku
-            </h1>
+          <div className="mb-6 sm:mb-8 flex flex-col items-center">
+            <BrandLogo variant="stacked" size="lg" priority />
+            <h1 className="sr-only">Natakas</h1>
           </div>
           <h2 className="mb-4 sm:mb-6 max-w-3xl text-3xl sm:text-4xl lg:text-6xl leading-tight sm:leading-tight text-zinc-900 dark:text-zinc-100">
             Kelola Keuangan Lebih Mudah dan Terorganisir

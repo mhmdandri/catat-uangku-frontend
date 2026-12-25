@@ -1,8 +1,9 @@
 "use client";
-import { Moon, Sun, Wallet } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import { Button } from "./ui/button";
 const sections = ["home", "features", "preview", "benefit", "download"];
 const NavBar = () => {
@@ -69,13 +70,8 @@ const NavBar = () => {
         }`}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="#home" className="flex items-center gap-3">
-          <div className="rounded-xl bg-emerald-600 p-2.5 shadow-sm">
-            <Wallet className="h-7 w-7 text-white" />
-          </div>
-          <span className="text-xl sm:text-2xl font-semibold text-emerald-700 dark:text-emerald-400">
-            catatUangku
-          </span>
+        <Link href="#home" className="inline-flex items-center">
+          <BrandLogo size="md" priority />
         </Link>
         <ul className="hidden md:flex items-center gap-8 text-sm font-medium">
           {sections.map((id) => (

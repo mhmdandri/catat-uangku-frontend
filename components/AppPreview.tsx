@@ -172,7 +172,7 @@ const AppPreview = () => {
             </h2>
             <p className="mb-5 sm:mb-6 text-base sm:text-lg lg:text-xl text-zinc-600 dark:text-zinc-400">
               Desain aplikasi yang intuitif membuat kamu bisa langsung
-              menggunakan catatUangku tanpa perlu belajar rumit.
+              menggunakan Natakas tanpa perlu belajar rumit.
             </p>
             <div className="space-y-3 sm:space-y-4">
               {[
