@@ -10,3 +10,10 @@ export async function POST(req: NextRequest) {
     contentType: null,
   });
 }
+
+export async function DELETE(req: NextRequest) {
+  return proxyJson(req, {
+    path: "/profile/avatar",
+    method: "DELETE",
+  });
+}

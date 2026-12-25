@@ -1,4 +1,9 @@
 import GroupDetailView from "@/components/groups/GroupDetailView";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Detail Grup",
+};
 
 type PageProps = {
   params: Promise<{ id: string }>;

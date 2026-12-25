@@ -8,7 +8,7 @@ import ProfileSecurityTab from "@/components/profile/ProfileSecurityTab";
 import ProfilePreferencesTab from "@/components/profile/ProfilePreferencesTab";
 import ChangePasswordModal from "@/components/profile/ChangePasswordModal";
 import { useUser } from "../providers/UserProvider";
-import { api, put } from "@/lib/axios";
+import { api, del, put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import ProfileSkeleton from "./ProfileSkeleton";
@@ -28,6 +28,7 @@ const ProfilePage = () => {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [deletingAvatar, setDeletingAvatar] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("profile");
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -197,6 +198,35 @@ const ProfilePage = () => {
     }
   };
 
+  const handleDeleteAvatar = async () => {
+    setErrorMsg(null);
+    setDeletingAvatar(true);
+    try {
+      const res = await del<{ data: Profile }>("/profile/avatar");
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              userProfile: mapProfileToUserProfile(
+                res.data,
+                prev.data.name
+              ),
+            }
+          : prev
+      );
+      toastSuccess("Foto profil berhasil dihapus");
+    } catch (error) {
+      const message = getFriendlyErrorMessage(error, {
+        context: "avatar",
+        fallback: "Gagal menghapus foto profil. Silakan coba lagi.",
+      });
+      setErrorMsg(message);
+      toastError(message);
+    } finally {
+      setDeletingAvatar(false);
+    }
+  };
+
   const handlePreferenceChange = (
     category: keyof Preferences,
     key: string,
@@ -245,7 +275,9 @@ const ProfilePage = () => {
             isEditingProfile={isEditingProfile}
             onEdit={() => setIsEditingProfile(true)}
             onUploadAvatar={handleUploadAvatar}
+            onDeleteAvatar={handleDeleteAvatar}
             isUploadingAvatar={uploadingAvatar}
+            isDeletingAvatar={deletingAvatar}
           />
 
           <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />

@@ -2,7 +2,12 @@ import TransactionPage from "@/components/transactions/TransactionPage";
 import { serverGet } from "@/lib/api/server";
 import { AuthMeResponse } from "@/lib/types/auth";
 import type { TransactionListResponse } from "@/lib/types/transaction";
+import type { Metadata } from "next";
 import React from "react";
+
+export const metadata: Metadata = {
+  title: "Transaksi",
+};
 
 const getTrx = async () => {
   const user = await serverGet<AuthMeResponse>("/auth/me");

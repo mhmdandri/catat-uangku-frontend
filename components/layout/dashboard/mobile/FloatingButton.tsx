@@ -2,8 +2,12 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { CreditCard, Users } from "lucide-react";
 import { useModalStore } from "@/store/useModalStore";
-import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
+import {
+  FloatingActionMenu,
+  type FloatingActionMenuOption,
+} from "@/components/ui/FloatingActionMenu";
 import { getTransactionFloatingOptions } from "@/lib/floatingMenuOptions";
 
 export function FloatingButton() {
@@ -11,51 +15,62 @@ export function FloatingButton() {
   const { openModal } = useModalStore();
   const [openPathname, setOpenPathname] = useState<string | null>(null);
 
-  const isTransactionMenuPage = pathname.startsWith("/dashboard/transactions");
-  const menuOpen = isTransactionMenuPage && openPathname === pathname;
+  const isDashboardPage = pathname === "/dashboard";
+  const isTransactionsPage = pathname.startsWith("/dashboard/transactions");
+  const isAccountsPage = pathname.startsWith("/dashboard/accounts");
+  const isGroupsPage = pathname === "/dashboard/groups";
 
   const showFab =
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/transactions") ||
-    pathname.startsWith("/dashboard/accounts") ||
-    pathname === "/dashboard/groups";
+    isDashboardPage || isTransactionsPage || isAccountsPage || isGroupsPage;
 
   if (!showFab) return null;
 
-  const transactionOptions = isTransactionMenuPage
-    ? getTransactionFloatingOptions({
-        onTransfer: () => openModal("transfer"),
-        onIncome: () => openModal("transaction", { type: "income" }),
-        onExpense: () => openModal("transaction", { type: "expense" }),
-      })
-    : [];
+  const personalTransactionOptions = getTransactionFloatingOptions({
+    onTransfer: () => openModal("transfer"),
+    onIncome: () => openModal("transaction", { type: "income" }),
+    onExpense: () => openModal("transaction", { type: "expense" }),
+  });
 
-  const handleMainClick = () => {
-    if (isTransactionMenuPage) {
-      setOpenPathname((prev) => (prev === pathname ? null : pathname));
-      return;
-    }
-    if (pathname.startsWith("/dashboard/accounts")) {
-      openModal("account");
-      return;
-    }
-    if (pathname === "/dashboard/groups") {
-      openModal("group");
-      return;
-    }
-    if (pathname === "/dashboard") {
-      openModal("transaction");
-    }
-  };
+  let options: FloatingActionMenuOption[] = [];
+  let menuAriaLabel = "Pilihan aksi";
+
+  if (isDashboardPage || isTransactionsPage) {
+    options = personalTransactionOptions;
+    menuAriaLabel = "Pilihan transaksi";
+  } else if (isAccountsPage) {
+    options = [
+      {
+        id: "add-account",
+        label: "Tambah Rekening",
+        icon: CreditCard,
+        badgeClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
+        onSelect: () => openModal("account"),
+      },
+      ...personalTransactionOptions,
+    ];
+    menuAriaLabel = "Pilihan rekening dan transaksi";
+  } else if (isGroupsPage) {
+    options = [
+      {
+        id: "add-group",
+        label: "Buat Grup",
+        icon: Users,
+        badgeClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+        onSelect: () => openModal("group"),
+      },
+    ];
+    menuAriaLabel = "Pilihan grup";
+  }
+
+  const menuOpen = openPathname === pathname;
 
   return (
     <FloatingActionMenu
-      options={transactionOptions}
+      options={options}
       open={menuOpen}
       onOpenChange={(nextOpen) => setOpenPathname(nextOpen ? pathname : null)}
-      onMainClick={handleMainClick}
-      hasSubmenu={isTransactionMenuPage}
-      menuAriaLabel="Pilihan transaksi"
+      hasSubmenu={options.length > 0}
+      menuAriaLabel={menuAriaLabel}
       mainAriaLabel="Tambah"
       closeAriaLabel="Tutup menu tambah"
     />

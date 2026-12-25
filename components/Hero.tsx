@@ -33,9 +33,12 @@ const Hero = () => {
               Mulai Sekarang
               <ArrowRight className="h-5 w-5" />
             </Link>
-            <button className="w-full sm:w-auto rounded-full border-2 border-emerald-600 px-6 sm:px-8 py-3.5 sm:py-4 text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-50 dark:hover:bg-zinc-900">
-              Lihat Demo
-            </button>
+            <Link
+              href="#preview"
+              className="w-full sm:w-auto rounded-full border-2 border-emerald-600 px-6 sm:px-8 py-3.5 sm:py-4 text-center text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-50 dark:hover:bg-zinc-900"
+            >
+              Lihat Preview
+            </Link>
           </div>
           <div className="mt-10 sm:mt-14 lg:mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 text-center">
             <div>

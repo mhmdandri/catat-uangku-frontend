@@ -5,7 +5,7 @@ import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { Button } from "./ui/button";
-const sections = ["home", "features", "preview", "benefit", "download"];
+const sections = ["home", "features", "pricing", "tutorial", "faq"];
 const NavBar = () => {
   const { setTheme, resolvedTheme } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -52,12 +52,12 @@ const NavBar = () => {
       ? "Beranda"
       : id === "features"
       ? "Fitur"
-      : id === "preview"
-      ? "Preview"
-      : id === "benefit"
-      ? "Benefit"
-      : id === "download"
-      ? "Download"
+      : id === "pricing"
+      ? "Harga"
+      : id === "tutorial"
+      ? "Tutorial"
+      : id === "faq"
+      ? "FAQ"
       : id;
   return (
     <nav
@@ -111,10 +111,10 @@ const NavBar = () => {
             Masuk
           </Link>
           <Button
-            onClick={() => (window.location.href = "#download")}
+            asChild
             className="hidden sm:inline-flex rounded-full bg-emerald-600 px-5 text-white hover:bg-emerald-700"
           >
-            Mulai Sekarang
+            <Link href="/auth?sign=register">Mulai Sekarang</Link>
           </Button>
           <button
             onClick={() => setMobileOpen((v) => !v)}
@@ -200,17 +200,15 @@ const NavBar = () => {
               Masuk
             </Link>
             <Button
-              onClick={() => {
-                setMobileOpen(false);
-                requestAnimationFrame(() => {
-                  requestAnimationFrame(() => {
-                    scrollToId("download");
-                  });
-                });
-              }}
+              asChild
               className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
             >
-              Mulai
+              <Link
+                href="/auth?sign=register"
+                onClick={() => setMobileOpen(false)}
+              >
+                Daftar
+              </Link>
             </Button>
           </div>
         </div>

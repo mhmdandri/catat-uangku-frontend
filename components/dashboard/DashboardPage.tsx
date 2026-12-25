@@ -11,6 +11,7 @@ import { RecentTransactionsCard } from "@/components/dashboard/RecentTrxCard";
 import { AccountOverviewCard } from "@/components/dashboard/AccountOverviewCard";
 import { CashflowSummaryCard } from "@/components/dashboard/CashflowSummaryCard";
 import AddTransaction from "@/components/transactions/AddTransaction";
+import TransferForm from "@/components/transactions/TransferForm";
 import { useModalStore } from "@/store/useModalStore";
 import { useUser } from "@/components/providers/UserProvider";
 import { get } from "@/lib/axios";
@@ -142,6 +143,14 @@ export default function DashboardPage() {
         open={isOpen("transaction")}
         onClose={() => closeModal("transaction")}
         onSubmit={() => {
+          void fetchDashboardSummary();
+        }}
+        scope="personal"
+      />
+      <TransferForm
+        isOpen={isOpen("transfer")}
+        onClose={() => closeModal("transfer")}
+        onSuccess={() => {
           void fetchDashboardSummary();
         }}
       />

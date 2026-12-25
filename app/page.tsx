@@ -1,10 +1,13 @@
 import AppPreview from "@/components/AppPreview";
 import Benefit from "@/components/Benefit";
 import CTA from "@/components/CTA";
+import FAQ from "@/components/FAQ";
 import Features from "@/components/Features";
 import Footer from "@/components/Footer";
 import Hero from "@/components/Hero";
 import NavBar from "@/components/NavBar";
+import Pricing from "@/components/Pricing";
+import Tutorial from "@/components/Tutorial";
 import { siteConfig } from "@/lib/site";
 import type { Metadata } from "next";
 
@@ -47,6 +50,9 @@ export default function Home() {
       <Features />
       <AppPreview />
       <Benefit />
+      <Pricing />
+      <Tutorial />
+      <FAQ />
       <CTA />
       <Footer />
     </div>

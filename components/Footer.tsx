@@ -39,13 +39,18 @@ const Footer = () => {
                 Produk
               </h4>
               <ul className="space-y-2 text-sm sm:text-base text-gray-600 dark:text-zinc-400">
-                {["Fitur", "Harga", "Tutorial", "FAQ"].map((item) => (
-                  <li key={item}>
+                {[
+                  { label: "Fitur", href: "/#features" },
+                  { label: "Harga", href: "/#pricing" },
+                  { label: "Tutorial", href: "/#tutorial" },
+                  { label: "FAQ", href: "/#faq" },
+                ].map((item) => (
+                  <li key={item.label}>
                     <Link
-                      href="#"
+                      href={item.href}
                       className="hover:text-emerald-600 dark:hover:text-emerald-400"
                     >
-                      {item}
+                      {item.label}
                     </Link>
                   </li>
                 ))}
@@ -53,21 +58,21 @@ const Footer = () => {
             </div>
             <div className="text-left">
               <h4 className="mb-3 sm:mb-4 text-gray-900 dark:text-zinc-100">
-                Kontak
+                Mulai
               </h4>
               <ul className="space-y-2 text-sm sm:text-base text-gray-600 dark:text-zinc-400">
                 {[
-                  "Tentang Kami",
-                  "Hubungi Kami",
-                  "Kebijakan Privasi",
-                  "Syarat & Ketentuan",
+                  { label: "Preview Aplikasi", href: "/#preview" },
+                  { label: "Keunggulan", href: "/#benefit" },
+                  { label: "Daftar Gratis", href: "/auth?sign=register" },
+                  { label: "Masuk Akun", href: "/auth?sign=login" },
                 ].map((item) => (
-                  <li key={item}>
+                  <li key={item.label}>
                     <Link
-                      href="#"
+                      href={item.href}
                       className="hover:text-emerald-600 dark:hover:text-emerald-400"
                     >
-                      {item}
+                      {item.label}
                     </Link>
                   </li>
                 ))}

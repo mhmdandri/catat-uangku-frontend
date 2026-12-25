@@ -3,7 +3,12 @@ import { GroupListSkeleton } from "@/components/groups/GroupSkeleton";
 import { serverGet } from "@/lib/api/server";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { GroupListResponse } from "@/lib/types/group";
+import type { Metadata } from "next";
 import React, { Suspense } from "react";
+
+export const metadata: Metadata = {
+  title: "Grup",
+};
 
 const getGroups = async () => {
   const user = await serverGet<AuthMeResponse>("/auth/me");

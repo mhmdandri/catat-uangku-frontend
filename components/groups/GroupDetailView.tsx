@@ -43,6 +43,7 @@ import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
 import { del, get, post, put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
+import { siteConfig } from "@/lib/site";
 import {
   accountTypeStyles,
   createInitialAccountForm,
@@ -201,6 +202,7 @@ export default function GroupDetailView({ groupId }: Props) {
 
   useEffect(() => {
     if (group) {
+      document.title = `${group.name} | ${siteConfig.name}`;
       setGroupHeader({
         groupId: group.id,
         name: group.name,

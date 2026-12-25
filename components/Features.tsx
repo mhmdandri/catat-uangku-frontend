@@ -1,50 +1,57 @@
-import { Bell, Lock, PieChart, Target, TrendingUp, Wallet } from "lucide-react";
+import {
+  ArrowRightLeft,
+  BarChart3,
+  Bell,
+  CreditCard,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import React from "react";
 
 const Features = () => {
   const features = [
     {
-      icon: Wallet,
-      title: "Catat Transaksi",
+      icon: ArrowRightLeft,
+      title: "Transaksi & Transfer",
       description:
-        "Catat semua pemasukan dan pengeluaran dengan cepat dan mudah dalam satu aplikasi.",
+        "Catat pemasukan, pengeluaran, dan transfer antar rekening dengan kategori berkode warna, pencarian cepat, serta filter tanggal.",
     },
     {
-      icon: PieChart,
-      title: "Analisis Keuangan",
+      icon: CreditCard,
+      title: "Multi-Rekening & Saldo",
       description:
-        "Lihat visualisasi pengeluaran berdasarkan kategori dengan grafik yang mudah dipahami.",
+        "Kelola rekening Bank, E-Wallet, dan Tunai dalam satu dashboard lengkap dengan opsi sembunyikan saldo untuk menjaga privasi.",
     },
     {
-      icon: Target,
-      title: "Atur Budget",
+      icon: Users,
+      title: "Keuangan Grup Bersama",
       description:
-        "Tetapkan anggaran bulanan untuk setiap kategori dan pantau pengeluaranmu.",
+        "Atur kas keluarga, tim, atau patungan. Undang anggota lewat email atau kode undangan dengan peran Owner, Admin, dan Member.",
+    },
+    {
+      icon: BarChart3,
+      title: "Laporan & Export CSV",
+      description:
+        "Pantau tren arus kas 6 bulan, distribusi pengeluaran per kategori, kontribusi anggota grup, dan unduh laporan CSV kapan saja.",
     },
     {
       icon: Bell,
-      title: "Notifikasi Pintar",
+      title: "Notifikasi Aktivitas",
       description:
-        "Dapatkan pengingat saat anggaran hampir habis atau ada transaksi penting.",
+        "Terima notifikasi langsung saat ada undangan grup masuk, anggota baru bergabung, atau pembaruan transaksi di grup.",
     },
     {
-      icon: Lock,
-      title: "Aman & Privat",
+      icon: ShieldCheck,
+      title: "Aman & Login Fleksibel",
       description:
-        "Data keuanganmu tersimpan aman dengan enkripsi tingkat tinggi.",
-    },
-    {
-      icon: TrendingUp,
-      title: "Laporan Lengkap",
-      description:
-        "Akses laporan keuangan harian, mingguan, dan bulanan secara detail.",
+        "Masuk memakai email terverifikasi atau akun Google, dilengkapi perlindungan anti-bot dan manajemen sesi yang aman.",
     },
   ];
 
   return (
     <section
       id="features"
-      className="bg-white dark:bg-zinc-950 transition-colors
+      className="scroll-mt-20 bg-white dark:bg-zinc-950 transition-colors
     px-4 sm:px-6 lg:px-8
     py-14 sm:py-16 lg:py-20"
     >
@@ -54,8 +61,8 @@ const Features = () => {
             Fitur Lengkap untuk Mengelola Keuanganmu
           </h2>
           <p className="text-base sm:text-lg lg:text-xl text-zinc-600 dark:text-zinc-400">
-            Semua yang kamu butuhkan untuk mengontrol keuangan dalam satu
-            aplikasi
+            Semua yang kamu butuhkan untuk mengelola keuangan pribadi maupun
+            grup dalam satu aplikasi
           </p>
         </div>
         <div className="grid gap-5 sm:gap-6 lg:gap-8 sm:grid-cols-2 lg:grid-cols-3">

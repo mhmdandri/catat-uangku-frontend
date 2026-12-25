@@ -10,17 +10,18 @@ import {
   shouldFetchTransactions,
 } from "@/lib/accountHelpers";
 import { del, get, post, put } from "@/lib/axios";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useUser } from "../providers/UserProvider";
 import axios from "axios";
 import { AccountStats } from "./AccountStats";
 import { AddAccountModal } from "./AddAccountModal";
+import AddTransaction from "../transactions/AddTransaction";
+import TransferForm from "../transactions/TransferForm";
 import { useModalStore } from "@/store/useModalStore";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import ModalDelete from "./ModalDelete";
 import SheetEdit from "./SheetEdit";
-import { AccountSummarySkeleton } from "./AccountSkeleton";
+import { AccountPageSkeleton } from "./AccountSkeleton";
 import { EmptyPage } from "../EmptyPage";
 import {
   Account,
@@ -210,6 +211,21 @@ const AccountPage: React.FC = () => {
     },
     [formData, user?.data.id, closeModal, isAccountMutating, defaultCurrency]
   );
+  const refreshAccountsData = async () => {
+    const userId = user?.data.id;
+    if (!userId) return;
+    try {
+      const response = await get<AccountListResponse>(
+        `/accounts/user/${userId}`
+      );
+      setAccounts(response.data ?? []);
+      setSummaries(response.summary ?? []);
+      setTransactionsByAccount({});
+    } catch {
+      // keep existing state if background refresh fails
+    }
+  };
+
   const handleConfirmDelete = (accountId: string) => {
     setShowModalDelete(true);
     setSelectedAccDeleteId(accountId);
@@ -312,87 +328,49 @@ const AccountPage: React.FC = () => {
         ></ModalDelete>
       )}
       {isPageLoading ? (
-        <AccountSummarySkeleton />
+        <AccountPageSkeleton />
       ) : (
-        <AccountSummary summaries={summaries} showBalances={showBalances} />
-      )}
-      {fetchError && !isPageLoading && (
-        <p className="mb-3 text-sm text-red-600">{fetchError}</p>
-      )}
-      <div className="mb-4 sm:mb-6 grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        {isPageLoading &&
-          Array.from({ length: 3 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm"
-            >
-              <div className="mb-4 flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-12 w-12 rounded-xl" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-20" />
-                  </div>
-                </div>
-                <Skeleton className="h-6 w-16 rounded-md" />
+        <>
+          <AccountSummary summaries={summaries} showBalances={showBalances} />
+          {fetchError && (
+            <p className="mb-3 text-sm text-red-600">{fetchError}</p>
+          )}
+          <div className="mb-4 sm:mb-6 grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {accounts.length === 0 && (
+              <div className="col-span-full rounded-xl bg-card border border-gray-100 text-center text-sm">
+                <EmptyPage
+                  btnText="Tambah Akun"
+                  title="Belum ada akun"
+                  description="Kamu belum punya akun. Mulai buat akun dengan tekan tombol dibawah atau dikanan atas"
+                  onClick={() => openModal("account")}
+                />
               </div>
-              <div className="mb-3 space-y-2">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-6 w-28" />
-              </div>
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ))}
-        {!isPageLoading && accounts.length === 0 && (
-          <div className="col-span-full rounded-xl bg-card border border-gray-100 text-center text-sm">
-            <EmptyPage
-              btnText="Tambah Akun"
-              title="Belum ada akun"
-              description="Kamu belum punya akun. Mulai buat akun dengan tekan tombol dibawah atau dikanan atas"
-              onClick={() => openModal("account")}
-            />
+            )}
+            {accounts.map((account) => (
+              <AccountCard
+                key={account.id}
+                account={account}
+                transactions={getAccountTransactions(account.id)}
+                hasLoadedTransactions={
+                  transactionsByAccount[account.id] !== undefined
+                }
+                transactionsLoading={!!transactionsLoading[account.id]}
+                transactionsError={transactionsError[account.id]}
+                isSelected={selectedAccountId === account.id}
+                showBalances={showBalances}
+                isMutating={isAccountMutating}
+                onSelect={() => handleAccountSelect(account.id)}
+                onEdit={() => handleShowEdit(account.id)}
+                onDelete={() => handleConfirmDelete(account.id)}
+              />
+            ))}
           </div>
-        )}
-        {!isPageLoading &&
-          accounts.map((account) => (
-            <AccountCard
-              key={account.id}
-              account={account}
-              transactions={getAccountTransactions(account.id)}
-              hasLoadedTransactions={transactionsByAccount[account.id] !== undefined}
-              transactionsLoading={!!transactionsLoading[account.id]}
-              transactionsError={transactionsError[account.id]}
-              isSelected={selectedAccountId === account.id}
-              showBalances={showBalances}
-              isMutating={isAccountMutating}
-              onSelect={() => handleAccountSelect(account.id)}
-              onEdit={() => handleShowEdit(account.id)}
-              onDelete={() => handleConfirmDelete(account.id)}
-            />
-          ))}
-      </div>
-      {isPageLoading ? (
-        <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-6 w-6 rounded-full" />
-              </div>
-              <Skeleton className="h-8 w-24" />
-              <Skeleton className="h-3 w-24" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <AccountStats
-          accounts={accounts}
-          showBalances={showBalances}
-          transactionsByAccount={transactionsByAccount}
-        />
+          <AccountStats
+            accounts={accounts}
+            showBalances={showBalances}
+            transactionsByAccount={transactionsByAccount}
+          />
+        </>
       )}
       <AddAccountModal
         open={isOpen("account")}
@@ -401,6 +379,21 @@ const AccountPage: React.FC = () => {
         onChange={setFormData}
         onSubmit={handleAddAccount}
         isLoading={isAccountMutating}
+      />
+      <AddTransaction
+        open={isOpen("transaction")}
+        onClose={() => closeModal("transaction")}
+        onSubmit={() => {
+          void refreshAccountsData();
+        }}
+        scope="personal"
+      />
+      <TransferForm
+        isOpen={isOpen("transfer")}
+        onClose={() => closeModal("transfer")}
+        onSuccess={() => {
+          void refreshAccountsData();
+        }}
       />
     </>
   );
