@@ -46,9 +46,9 @@ Frontend tidak menyimpan secret database maupun `JWT_SECRET` (semua secret sensi
 
 ## 3. Menjalankan Developer Mode (Lokal)
 
-1. Salin template developer:
+1. Salin template environment:
    ```bash
-   cp .env.development.example .env.development.local
+   cp .env.example .env.local
    ```
 2. Install dependency & jalankan dev server:
    ```bash
@@ -69,7 +69,7 @@ docker network create moha_network || true
 
 ### Langkah 2: Buat File `.env` Production
 ```bash
-cp .env.production.example .env
+cp .env.example .env
 chmod 600 .env
 ```
 Buka `.env` dan pastikan nilai berikut sesuai server Anda:

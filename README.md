@@ -4,9 +4,9 @@ Aplikasi web pencatat keuangan pribadi dan grup berbasis Next.js.
 
 ## Menjalankan Developer Mode
 
-1. Salin file environment developer:
+1. Salin file environment:
    ```bash
-   cp .env.development.example .env.development.local
+   cp .env.example .env.local
    ```
 2. Install dependencies dan jalankan development server:
    ```bash
