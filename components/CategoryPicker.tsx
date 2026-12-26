@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import CategoryIcon from "./ui/CategoryIcon";
 import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
+import { compareCategoriesByName } from "@/lib/categoryHelpers";
 
 interface CategoryPickerProps {
   data: Category[];
@@ -42,9 +43,11 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
 
   const filteredCategories = useMemo(() => {
-    return categories.filter((cat) =>
-      cat.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    return categories
+      .filter((cat) =>
+        cat.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+      .sort(compareCategoriesByName);
   }, [categories, searchQuery]);
 
   const isSearching = searchQuery.trim().length > 0;

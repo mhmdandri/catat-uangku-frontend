@@ -2,6 +2,17 @@ import type { Scope } from "@/lib/types/account";
 import type { Category } from "@/lib/types/category";
 import type { TransactionType } from "@/lib/types/transaction";
 
+const categoryNameCollator = new Intl.Collator("id", {
+  sensitivity: "base",
+  numeric: true,
+});
+
+export function compareCategoriesByName(a: Category, b: Category): number {
+  const byName = categoryNameCollator.compare(a.name.trim(), b.name.trim());
+  if (byName !== 0) return byName;
+  return a.id.localeCompare(b.id);
+}
+
 export function prepareScopedCategories(
   categories: Category[],
   options: {
@@ -38,17 +49,7 @@ export function prepareScopedCategories(
     deduped.unshift(selectedCategory);
   }
 
-  const getPriority = (cat: Category): number => {
-    if (isGroupScope) {
-      if (cat.group_id === groupId) return 0;
-      if (cat.owner_user_id) return 1;
-      return 2;
-    }
-    if (cat.owner_user_id) return 0;
-    return 1;
-  };
-
-  const sorted = [...deduped].sort((a, b) => getPriority(a) - getPriority(b));
+  const sorted = [...deduped].sort(compareCategoriesByName);
   const groupCategoryCount = isGroupScope
     ? sorted.filter((cat) => cat.group_id === groupId).length
     : 0;
