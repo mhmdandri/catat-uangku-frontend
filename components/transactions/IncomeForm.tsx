@@ -2,6 +2,7 @@ import React from "react";
 import { Label } from "../ui/label";
 import { Skeleton } from "../ui/skeleton";
 import { Input } from "../ui/input";
+import { CurrencyInput } from "../ui/CurrencyInput";
 import { Textarea } from "../ui/textarea";
 import {
   Select,
@@ -12,7 +13,7 @@ import {
 } from "../ui/select";
 
 interface IncomeFormProps {
-  accounts: { id: string; name: string }[];
+  accounts: { id: string; name: string; currency?: string | null }[];
   isAccountsLoading: boolean;
   accountsError: string | null;
   isAccountFieldDisabled: boolean;
@@ -43,6 +44,9 @@ const IncomeForm = ({
   renderCategoryContent,
   renderFetchError,
 }: IncomeFormProps) => {
+  const selectedCurrency =
+    accounts.find((acc) => acc.id === account)?.currency || "IDR";
+
   return (
     <>
       <div className="grid gap-2">
@@ -80,13 +84,12 @@ const IncomeForm = ({
       </div>
       <div className="grid gap-2">
         <Label>Nominal</Label>
-        <Input
-          type="number"
+        <CurrencyInput
           value={amount}
-          onChange={(e) => handleInputChange("amount", e.target.value)}
-          placeholder="10000"
+          onValueChange={(val) => handleInputChange("amount", val)}
+          currency={selectedCurrency}
           disabled={isSubmitting}
-        ></Input>
+        />
       </div>
       <div className="grid gap-2">
         <Label>Judul</Label>

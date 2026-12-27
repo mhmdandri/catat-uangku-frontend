@@ -4,6 +4,7 @@ export type ReportPeriod = {
   start_date: string;
   end_date: string;
   label: string;
+  start_day?: number;
 };
 
 export type ReportAvailability = {
@@ -59,12 +60,15 @@ export type MonthlyTrendPoint = {
   year: number;
   month: number;
   label: string;
+  start_date?: string;
+  end_date?: string;
   income: number;
   expense: number;
   net: number;
 };
 
 export type PersonalReport = {
+  period?: ReportPeriod;
   summary: ReportSummary;
   monthly_trend: MonthlyTrendPoint[];
   expense_by_category: CategoryBreakdownItem[];
@@ -79,6 +83,7 @@ export type GroupReport = {
   group_type: string;
   role: string;
   member_count: number;
+  period?: ReportPeriod;
   summary: ReportSummary;
   monthly_trend: MonthlyTrendPoint[];
   expense_by_category: CategoryBreakdownItem[];

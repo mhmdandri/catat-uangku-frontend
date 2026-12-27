@@ -83,6 +83,7 @@ export default function DashboardPage() {
       : "Belum ada rekening";
 
   const currentMonth = summary?.current_month ?? EMPTY_CURRENT_MONTH;
+  const activePeriod = summary?.period;
 
   const balanceCards: Array<{
     title: string;
@@ -108,6 +109,7 @@ export default function DashboardPage() {
       ),
       variant: "income",
       currency: primaryCurrency,
+      subtitle: activePeriod?.label,
     },
     {
       title: "Pengeluaran",
@@ -115,6 +117,7 @@ export default function DashboardPage() {
       icon: <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />,
       variant: "expense",
       currency: primaryCurrency,
+      subtitle: activePeriod?.label,
     },
   ];
 

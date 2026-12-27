@@ -279,9 +279,17 @@ const EditTransaction = ({
         type: transactionType,
         scope: activeScope,
         groupId: activeGroupId,
+        userId: currentUserId,
         selectedCategory,
       }),
-    [activeGroupId, activeScope, categories, selectedCategory, transactionType]
+    [
+      activeGroupId,
+      activeScope,
+      categories,
+      currentUserId,
+      selectedCategory,
+      transactionType,
+    ]
   );
 
   const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;

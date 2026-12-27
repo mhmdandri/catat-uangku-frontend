@@ -1,27 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Calendar, Download, LoaderIcon, User, Users } from "lucide-react";
-import { get } from "@/lib/axios";
+import {
+  Calendar,
+  Download,
+  LoaderIcon,
+  Settings2,
+  User,
+  Users,
+} from "lucide-react";
+import { get, put } from "@/lib/axios";
 import { useUser } from "@/components/providers/UserProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import TransactionDateFilterDialog from "@/components/transactions/TransactionDateFilterDialog";
+import { PeriodSettingsDialog } from "@/components/period/PeriodSettingsDialog";
 import ReportBreakdownSection from "@/components/reports/ReportBreakdownSection";
 import { ReportContentSkeleton } from "@/components/reports/ReportSkeleton";
 import { formatMoney } from "@/lib/accountHelpers";
 import { exportFinancialReportCsv } from "@/lib/reportExport";
-import { toastSuccess } from "@/lib/toast";
+import { toastError, toastSuccess } from "@/lib/toast";
+import { getFriendlyErrorMessage } from "@/lib/errorMessages";
+import type { Profile } from "@/lib/types/profile";
+import type { GroupDetailResponse, GroupPayload } from "@/lib/types/group";
 import type {
   FinancialReportData,
   FinancialReportResponse,
 } from "@/lib/types/report";
 
 type PeriodPreset =
-  | "this_month"
-  | "last_month"
-  | "last_3_months"
+  | "this_period"
+  | "last_period"
   | "this_year"
   | "custom";
 
@@ -30,57 +40,17 @@ type DateRange = {
   end?: string;
 };
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-const toDateInputValue = (d: Date) =>
-  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-
-function buildPresetDateRange(
-  preset: Exclude<PeriodPreset, "custom">,
-): DateRange {
-  const now = new Date();
-  switch (preset) {
-    case "this_month":
-      return {};
-    case "last_month": {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0);
-      return {
-        start: toDateInputValue(start),
-        end: toDateInputValue(end),
-      };
-    }
-    case "last_3_months": {
-      const start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      return {
-        start: toDateInputValue(start),
-        end: toDateInputValue(end),
-      };
-    }
-    case "this_year": {
-      const start = new Date(now.getFullYear(), 0, 1);
-      const end = new Date(now.getFullYear(), 11, 31);
-      return {
-        start: toDateInputValue(start),
-        end: toDateInputValue(end),
-      };
-    }
-  }
-}
-
 const PRESET_OPTIONS: Array<{
   id: Exclude<PeriodPreset, "custom">;
   label: string;
 }> = [
-  { id: "this_month", label: "Bulan Ini" },
-  { id: "last_month", label: "Bulan Lalu" },
-  { id: "last_3_months", label: "3 Bulan" },
+  { id: "this_period", label: "Bulan Ini" },
+  { id: "last_period", label: "Bulan Lalu" },
   { id: "this_year", label: "Tahun Ini" },
 ];
 
 export default function ReportsPage() {
-  const { user, isLoading: isUserLoading } = useUser();
+  const { user, setUser, isLoading: isUserLoading } = useUser();
 
   const [reportData, setReportData] = useState<FinancialReportData | null>(
     null,
@@ -89,11 +59,13 @@ export default function ReportsPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>("this_month");
+  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>("this_period");
   const [dateRange, setDateRange] = useState<DateRange>({});
   const [showDateModal, setShowDateModal] = useState(false);
   const [draftStartDate, setDraftStartDate] = useState("");
   const [draftEndDate, setDraftEndDate] = useState("");
+  const [showPeriodSettings, setShowPeriodSettings] = useState(false);
+  const [isSavingPeriod, setIsSavingPeriod] = useState(false);
 
   const [activeScope, setActiveScope] = useState<"personal" | "group">(
     "personal",
@@ -102,7 +74,13 @@ export default function ReportsPage() {
   const hasLoadedInitialRef = useRef(false);
 
   const fetchReport = useCallback(
-    async (range: DateRange, initial = false) => {
+    async (
+      options: {
+        preset: PeriodPreset;
+        range: DateRange;
+      },
+      initial = false,
+    ) => {
       if (!user?.data?.id) {
         if (!isUserLoading) {
           setIsLoading(false);
@@ -120,8 +98,18 @@ export default function ReportsPage() {
       try {
         const params = new URLSearchParams();
         params.set("months", "6");
-        if (range.start) params.set("start_date", range.start);
-        if (range.end) params.set("end_date", range.end);
+        if (
+          options.preset === "custom" &&
+          (options.range.start || options.range.end)
+        ) {
+          if (options.range.start) params.set("start_date", options.range.start);
+          if (options.range.end) params.set("end_date", options.range.end);
+        } else {
+          params.set(
+            "preset",
+            options.preset === "custom" ? "this_period" : options.preset,
+          );
+        }
 
         const res = await get<FinancialReportResponse>(
           `/reports/financial?${params.toString()}`,
@@ -164,45 +152,22 @@ export default function ReportsPage() {
     }
     if (hasLoadedInitialRef.current) return;
     hasLoadedInitialRef.current = true;
-    void fetchReport({}, true);
+    void fetchReport({ preset: "this_period", range: {} }, true);
   }, [fetchReport, isUserLoading, user?.data?.id]);
 
+  const reloadCurrentReport = useCallback(
+    () =>
+      fetchReport({
+        preset: periodPreset,
+        range: dateRange,
+      }),
+    [dateRange, fetchReport, periodPreset],
+  );
+
   const handleSelectPreset = (preset: Exclude<PeriodPreset, "custom">) => {
-    const nextRange = buildPresetDateRange(preset);
     setPeriodPreset(preset);
-    setDateRange(nextRange);
-    void fetchReport(nextRange);
-  };
-
-  const handleOpenCustomDate = () => {
-    setDraftStartDate(dateRange.start ?? reportData?.period.start_date ?? "");
-    setDraftEndDate(dateRange.end ?? reportData?.period.end_date ?? "");
-    setShowDateModal(true);
-  };
-
-  const isDateRangeInvalid =
-    draftStartDate.length > 0 &&
-    draftEndDate.length > 0 &&
-    new Date(draftEndDate) < new Date(draftStartDate);
-
-  const handleApplyCustomDate = () => {
-    const nextRange: DateRange = {
-      start: draftStartDate || undefined,
-      end: draftEndDate || undefined,
-    };
-    setPeriodPreset(nextRange.start || nextRange.end ? "custom" : "this_month");
-    setDateRange(nextRange);
-    setShowDateModal(false);
-    void fetchReport(nextRange);
-  };
-
-  const handleResetCustomDate = () => {
-    setDraftStartDate("");
-    setDraftEndDate("");
-    setPeriodPreset("this_month");
     setDateRange({});
-    setShowDateModal(false);
-    void fetchReport({});
+    void fetchReport({ preset, range: {} });
   };
 
   const hasPersonalReport = Boolean(reportData?.personal);
@@ -227,12 +192,112 @@ export default function ReportsPage() {
     );
   }, [groupReports, hasGroupReports, selectedGroupId]);
 
+  const activePeriod = useMemo(() => {
+    if (!reportData) return null;
+    if (effectiveScope === "group" && activeGroupReport?.period) {
+      return activeGroupReport.period;
+    }
+    if (effectiveScope === "personal" && reportData.personal?.period) {
+      return reportData.personal.period;
+    }
+    return reportData.period;
+  }, [activeGroupReport, effectiveScope, reportData]);
+
+  const canConfigureActivePeriod =
+    effectiveScope === "personal" ||
+    (effectiveScope === "group" &&
+      Boolean(activeGroupReport) &&
+      (activeGroupReport?.role === "owner" ||
+        activeGroupReport?.role === "admin"));
+
+  const handleOpenCustomDate = () => {
+    setDraftStartDate(dateRange.start ?? activePeriod?.start_date ?? "");
+    setDraftEndDate(dateRange.end ?? activePeriod?.end_date ?? "");
+    setShowDateModal(true);
+  };
+
+  const isDateRangeInvalid =
+    draftStartDate.length > 0 &&
+    draftEndDate.length > 0 &&
+    new Date(draftEndDate) < new Date(draftStartDate);
+
+  const handleApplyCustomDate = () => {
+    const nextRange: DateRange = {
+      start: draftStartDate || undefined,
+      end: draftEndDate || undefined,
+    };
+    const nextPreset: PeriodPreset =
+      nextRange.start || nextRange.end ? "custom" : "this_period";
+    setPeriodPreset(nextPreset);
+    setDateRange(nextRange);
+    setShowDateModal(false);
+    void fetchReport({ preset: nextPreset, range: nextRange });
+  };
+
+  const handleResetCustomDate = () => {
+    setDraftStartDate("");
+    setDraftEndDate("");
+    setPeriodPreset("this_period");
+    setDateRange({});
+    setShowDateModal(false);
+    void fetchReport({ preset: "this_period", range: {} });
+  };
+
+  const handleSaveScopePeriod = async (startDay: number) => {
+    if (isSavingPeriod) return;
+    setIsSavingPeriod(true);
+    try {
+      if (effectiveScope === "group" && activeGroupReport) {
+        await put<GroupDetailResponse, GroupPayload>(
+          `/groups/${activeGroupReport.group_id}`,
+          {
+            name: activeGroupReport.group_name,
+            type: activeGroupReport.group_type || "Lainnya",
+            period_start_day: startDay,
+          },
+        );
+        toastSuccess(
+          `Periode grup "${activeGroupReport.group_name}" diatur mulai tanggal ${startDay}`,
+        );
+      } else {
+        await put<{ data: Profile }>("/profile", {
+          period_start_day: startDay,
+        });
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                userProfile: {
+                  ...prev.userProfile,
+                  periodStartDay: startDay,
+                },
+              }
+            : prev,
+        );
+        toastSuccess(`Periode pribadi diatur mulai tanggal ${startDay}`);
+      }
+      setShowPeriodSettings(false);
+      setPeriodPreset("this_period");
+      setDateRange({});
+      await fetchReport({ preset: "this_period", range: {} });
+    } catch (error) {
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: effectiveScope === "group" ? "group" : "profile",
+          fallback: "Gagal menyimpan pengaturan periode.",
+        }),
+      );
+    } finally {
+      setIsSavingPeriod(false);
+    }
+  };
+
   const handleExportCsv = () => {
     if (!reportData) return;
     if (effectiveScope === "group" && activeGroupReport) {
       exportFinancialReportCsv({
         title: `Grup ${activeGroupReport.group_name}`,
-        period: reportData.period,
+        period: activeGroupReport.period ?? reportData.period,
         report: activeGroupReport,
       });
       toastSuccess(`Laporan grup ${activeGroupReport.group_name} diunduh`);
@@ -241,7 +306,7 @@ export default function ReportsPage() {
     if (reportData.personal) {
       exportFinancialReportCsv({
         title: "Pribadi",
-        period: reportData.period,
+        period: reportData.personal.period ?? reportData.period,
         report: reportData.personal,
       });
       toastSuccess("Laporan keuangan pribadi diunduh");
@@ -249,6 +314,11 @@ export default function ReportsPage() {
   };
 
   const showSkeleton = isUserLoading || (isLoading && !reportData);
+  const activeStartDay =
+    activePeriod?.start_day ??
+    (effectiveScope === "personal"
+      ? (user?.userProfile?.periodStartDay ?? 1)
+      : 1);
 
   return (
     <>
@@ -263,6 +333,16 @@ export default function ReportsPage() {
         onReset={handleResetCustomDate}
         isRangeInvalid={isDateRangeInvalid}
         isRefreshing={isRefreshing}
+      />
+
+      <PeriodSettingsDialog
+        open={showPeriodSettings}
+        onOpenChange={setShowPeriodSettings}
+        title="Pengaturan Periode"
+        description=""
+        initialStartDay={activeStartDay}
+        isSaving={isSavingPeriod}
+        onSave={handleSaveScopePeriod}
       />
 
       <div className="space-y-4 sm:space-y-6">
@@ -295,11 +375,25 @@ export default function ReportsPage() {
                 >
                   <Calendar className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                   <span className="truncate">
-                    {periodPreset === "custom" && reportData?.period.label
-                      ? reportData.period.label
+                    {periodPreset === "custom" && activePeriod?.label
+                      ? activePeriod.label
                       : "Pilih Tanggal"}
                   </span>
                 </Button>
+
+                {canConfigureActivePeriod && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowPeriodSettings(true)}
+                    disabled={showSkeleton || isRefreshing}
+                    className="h-9 w-full justify-center gap-1.5 px-3 text-xs sm:w-auto sm:text-sm"
+                  >
+                    <Settings2 className="h-3.5 w-3.5 shrink-0" />
+                    Atur Siklus
+                  </Button>
+                )}
 
                 <Button
                   type="button"
@@ -316,10 +410,10 @@ export default function ReportsPage() {
 
               <div
                 className={`${
-                  reportData?.period.label ? "flex" : "hidden sm:flex"
+                  activePeriod?.label ? "flex" : "hidden sm:flex"
                 } items-center justify-between gap-2 border-t border-border/60 pt-2.5 lg:justify-end lg:border-t-0 lg:pt-0`}
               >
-                {reportData?.period.label ? (
+                {activePeriod?.label ? (
                   <div className="flex w-full items-center justify-between gap-2 text-xs sm:w-auto sm:justify-start sm:text-sm">
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                       {isRefreshing && (
@@ -328,7 +422,7 @@ export default function ReportsPage() {
                       Periode aktif
                     </span>
                     <strong className="font-medium text-foreground">
-                      {reportData.period.label}
+                      {activePeriod.label}
                     </strong>
                   </div>
                 ) : (
@@ -359,7 +453,7 @@ export default function ReportsPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void fetchReport(dateRange)}
+              onClick={() => void reloadCurrentReport()}
             >
               Coba lagi
             </Button>
@@ -422,8 +516,10 @@ export default function ReportsPage() {
 
                 <ReportBreakdownSection
                   report={reportData.personal}
-                  periodLabel={reportData.period.label}
-                  onTransactionMutated={() => fetchReport(dateRange)}
+                  periodLabel={
+                    reportData.personal.period?.label ?? reportData.period.label
+                  }
+                  onTransactionMutated={reloadCurrentReport}
                   isRefreshing={isRefreshing}
                 />
               </div>
@@ -473,6 +569,11 @@ export default function ReportsPage() {
                                 {g.member_count} anggota
                               </Badge>
                             </div>
+                            {g.period?.label && (
+                              <span className="truncate text-[11px] text-muted-foreground">
+                                {g.period.label}
+                              </span>
+                            )}
                             <div className="flex items-center justify-between gap-2 text-xs">
                               <span className="text-muted-foreground">
                                 Saldo grup
@@ -532,10 +633,13 @@ export default function ReportsPage() {
 
                     <ReportBreakdownSection
                       report={activeGroupReport}
-                      periodLabel={reportData.period.label}
+                      periodLabel={
+                        activeGroupReport.period?.label ??
+                        reportData.period.label
+                      }
                       isGroupReport
                       groupHref={`/dashboard/groups/${activeGroupReport.group_id}`}
-                      onTransactionMutated={() => fetchReport(dateRange)}
+                      onTransactionMutated={reloadCurrentReport}
                       isRefreshing={isRefreshing}
                     />
                   </div>

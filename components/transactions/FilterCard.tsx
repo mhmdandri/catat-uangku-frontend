@@ -13,6 +13,7 @@ type Props = {
   onClearSearch?: () => void;
   onOpenAdvancedFilter?: () => void;
   hasActiveModalFilter?: boolean;
+  periodLabel?: string | null;
   isDisabled?: boolean;
   isSearchDisabled?: boolean;
   isRefreshing?: boolean;
@@ -27,6 +28,7 @@ export default function FilterCard({
   onClearSearch,
   onOpenAdvancedFilter,
   hasActiveModalFilter = false,
+  periodLabel,
   isDisabled = false,
   isSearchDisabled = false,
   isRefreshing = false,
@@ -117,6 +119,20 @@ export default function FilterCard({
             </Button>
           </div>
         </div>
+
+        {periodLabel && (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs sm:justify-start sm:text-sm">
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              {isRefreshing && (
+                <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
+              )}
+              Periode aktif
+            </span>
+            <strong className="font-medium text-foreground">
+              {periodLabel}
+            </strong>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

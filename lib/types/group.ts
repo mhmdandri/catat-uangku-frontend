@@ -15,12 +15,14 @@ export type Group = {
   id: string;
   name: string;
   type: string;
+  period_start_day?: number;
   members?: GroupMember[];
 };
 
 export type GroupPayload = {
   name: string;
   type: string;
+  period_start_day?: number;
 };
 
 export type GroupSummary = {

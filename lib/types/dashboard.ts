@@ -1,5 +1,6 @@
 import type { Account, Summary as AccountSummary } from "./account";
 import type { Transaction } from "./transaction";
+import type { PeriodInfo } from "../periodHelpers";
 
 export type CurrentMonthSummary = {
   total_income: number;
@@ -12,6 +13,8 @@ export type MonthlyCashflowPoint = {
   year: number;
   month: number;
   label: string;
+  start_date?: string;
+  end_date?: string;
   income: number;
   expense: number;
 };
@@ -25,6 +28,7 @@ export type CategoryExpensePoint = {
 };
 
 export type DashboardSummaryData = {
+  period?: PeriodInfo;
   accounts_summary: AccountSummary[];
   accounts: Account[];
   current_month: CurrentMonthSummary;

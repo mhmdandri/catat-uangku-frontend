@@ -284,8 +284,9 @@ const AddTransaction = ({
         type: transactionType,
         scope,
         groupId,
+        userId: currentUserId,
       }),
-    [categories, groupId, scope, transactionType]
+    [categories, currentUserId, groupId, scope, transactionType]
   );
 
   const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;

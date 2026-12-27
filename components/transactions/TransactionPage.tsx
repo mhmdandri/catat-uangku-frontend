@@ -23,6 +23,7 @@ import { usePageLoadState } from "@/hooks/usePageLoadState";
 import DialogDelete from "../DialogDelete";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
+import type { PeriodInfo } from "@/lib/periodHelpers";
 
 const TRANSACTION_PAGE_SIZE = 10;
 
@@ -31,6 +32,7 @@ interface TransactionPageProps {
   data: Transaction[];
   summary?: TransactionSummary;
   pagination?: TransactionPagination;
+  initialPeriod?: PeriodInfo;
 }
 
 type DateRange = {
@@ -43,6 +45,7 @@ export default function TransactionPage({
   data,
   summary,
   pagination,
+  initialPeriod,
 }: TransactionPageProps) {
   const { isOpen, closeModal, openModal } = useModalStore();
   const { user, isLoading: isUserLoading } = useUser();
@@ -58,6 +61,9 @@ export default function TransactionPage({
   const [transactions, setTransactions] = useState<Transaction[]>(data);
   const [summaryState, setSummaryState] = useState<TransactionSummary | null>(
     summary ?? null
+  );
+  const [periodState, setPeriodState] = useState<PeriodInfo | null>(
+    initialPeriod ?? null
   );
   const [txPage, setTxPage] = useState(pagination?.page ?? 1);
   const [paginationState, setPaginationState] = useState<TransactionPagination>(
@@ -97,6 +103,7 @@ export default function TransactionPage({
   useEffect(() => {
     setTransactions(data);
     setSummaryState(summary ?? null);
+    setPeriodState(initialPeriod ?? null);
     const nextPagination: TransactionPagination = pagination ?? {
       page: 1,
       limit: TRANSACTION_PAGE_SIZE,
@@ -105,7 +112,7 @@ export default function TransactionPage({
     };
     setTxPage(nextPagination.page);
     setPaginationState(nextPagination);
-  }, [data, pagination, summary]);
+  }, [data, initialPeriod, pagination, summary]);
 
   useEffect(() => {
     txQueryRef.current = {
@@ -150,6 +157,9 @@ export default function TransactionPage({
       };
       setTransactions(res.data ?? []);
       setSummaryState(res.summary ?? null);
+      if (res.period) {
+        setPeriodState(res.period);
+      }
       setPaginationState(nextPagination);
       return nextPagination;
     },
@@ -331,7 +341,11 @@ export default function TransactionPage({
       page: 1,
     };
     setShowFilterModal(false);
-    void fetchTransactions({ range: nextRange, scope: nextScope, page: 1 });
+    void fetchTransactions({
+      range: nextRange,
+      scope: nextScope,
+      page: 1,
+    });
   }, [
     cancelPendingSearch,
     draftFilterScope,
@@ -550,6 +564,7 @@ export default function TransactionPage({
             totalCount={totalCount}
             totalIncome={totalIncome}
             totalExpense={totalExpense}
+            periodLabel={periodState?.label}
             isLoading={isPageLoading}
           />
 
@@ -562,6 +577,7 @@ export default function TransactionPage({
             onClearSearch={handleClearSearch}
             onOpenAdvancedFilter={openFilterModal}
             hasActiveModalFilter={hasActiveModalFilter}
+            periodLabel={periodState?.label}
             isDisabled={isPageLoading || isTransactionsRefreshing}
             isSearchDisabled={isPageLoading}
             isRefreshing={isTransactionsRefreshing}

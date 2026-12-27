@@ -1,5 +1,5 @@
 import { LoaderIcon, X } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
 import { SelectCurrency } from "../SelectCurrency";
 import {
   Select,
@@ -8,6 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import {
+  formatCurrencyInputNumber,
+  getCurrencyInputConfig,
+  parseCurrencyInput,
+} from "@/lib/accountHelpers";
 import { AddAccountFormData, AccountType } from "@/lib/types/account";
 
 interface AddAccountModalProps {
@@ -19,15 +24,47 @@ interface AddAccountModalProps {
   isLoading?: boolean;
 }
 
-export const AddAccountModal: React.FC<AddAccountModalProps> = ({
-  open,
+const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
   formData,
   onClose,
   onChange,
   onSubmit,
   isLoading = false,
 }) => {
-  if (!open) return null;
+  const activeCurrency = formData.currency || "IDR";
+  const currencyConfig = getCurrencyInputConfig(activeCurrency);
+  const [balanceInput, setBalanceInput] = useState<string>(() =>
+    formatCurrencyInputNumber(formData.first_balance, activeCurrency)
+  );
+
+  const handleCurrencyChange = (nextCurrency: string) => {
+    const nextFormatted = formatCurrencyInputNumber(
+      formData.first_balance,
+      nextCurrency
+    );
+    const { display, numeric } = parseCurrencyInput(
+      nextFormatted,
+      nextCurrency
+    );
+    setBalanceInput(display);
+    onChange({
+      ...formData,
+      currency: nextCurrency,
+      first_balance: numeric,
+    });
+  };
+
+  const handleBalanceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { display, numeric } = parseCurrencyInput(
+      e.target.value,
+      activeCurrency
+    );
+    setBalanceInput(display);
+    onChange({
+      ...formData,
+      first_balance: numeric,
+    });
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 sm:p-6">
@@ -35,6 +72,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-xl text-foreground">Tambah Rekening Baru</h3>
           <button
+            type="button"
             onClick={onClose}
             disabled={isLoading}
             className="rounded-lg p-2 transition hover:bg-gray-100 dark:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
@@ -129,12 +167,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             <SelectCurrency
               id="currency"
               value={formData.currency || ""}
-              onChange={(value) =>
-                onChange({
-                  ...formData,
-                  currency: value,
-                })
-              }
+              onChange={handleCurrencyChange}
               disabled={isLoading}
             />
           </div>
@@ -146,21 +179,23 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             >
               Saldo Awal
             </label>
-            <input
-              id="balance"
-              type="number"
-              value={formData.first_balance}
-              onChange={(e) =>
-                onChange({
-                  ...formData,
-                  first_balance: parseFloat(e.target.value) || 0,
-                })
-              }
-              className="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-foreground px-4 py-2.5 sm:py-2 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              placeholder="0"
-              disabled={isLoading}
-              required
-            />
+            <div className="flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20">
+              <span className="flex shrink-0 items-center self-stretch border-r border-gray-200 dark:border-zinc-800 bg-muted/50 px-3 text-sm font-medium text-muted-foreground select-none">
+                {currencyConfig.symbol}
+              </span>
+              <input
+                id="balance"
+                type="text"
+                inputMode={
+                  currencyConfig.maxDecimals > 0 ? "decimal" : "numeric"
+                }
+                value={balanceInput}
+                onChange={handleBalanceChange}
+                className="w-full bg-transparent text-foreground px-3.5 py-2.5 sm:py-2 tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                placeholder="0"
+                disabled={isLoading}
+              />
+            </div>
           </div>
 
           <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row">
@@ -185,4 +220,12 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       </div>
     </div>
   );
+};
+
+export const AddAccountModal: React.FC<AddAccountModalProps> = ({
+  open,
+  ...props
+}) => {
+  if (!open) return null;
+  return <AddAccountForm {...props} />;
 };

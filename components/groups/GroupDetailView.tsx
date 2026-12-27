@@ -580,6 +580,7 @@ export default function GroupDetailView({ groupId }: Props) {
   const handleEditGroup = async (payload: GroupPayload) => {
     setIsMutating(true);
     try {
+      const prevStartDay = group?.period_start_day ?? 1;
       const res = await put<GroupDetailResponse, GroupPayload>(
         `/groups/${groupId}`,
         payload,
@@ -587,6 +588,19 @@ export default function GroupDetailView({ groupId }: Props) {
       setGroup(res.data);
       setOpenEditGroup(false);
       toastSuccess("Grup berhasil diperbarui");
+      if (
+        payload.period_start_day &&
+        payload.period_start_day !== prevStartDay
+      ) {
+        setDateRange({});
+        setTxPage(1);
+        txQueryRef.current = {
+          ...txQueryRef.current,
+          dateRange: {},
+          page: 1,
+        };
+        await fetchTransactions({ range: {}, page: 1 });
+      }
       return true;
     } catch (err) {
       toastError(
@@ -908,7 +922,11 @@ export default function GroupDetailView({ groupId }: Props) {
         open={openEditGroup}
         onOpenChange={setOpenEditGroup}
         mode="edit"
-        initialData={{ name: group.name, type: group.type }}
+        initialData={{
+          name: group.name,
+          type: group.type,
+          period_start_day: group.period_start_day ?? 1,
+        }}
         onSubmit={handleEditGroup}
         isLoading={isMutating}
       />

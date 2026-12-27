@@ -9,11 +9,16 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
-import { Computer, Moon, Sun } from "lucide-react";
+import { Computer, LoaderIcon, Moon, Sun } from "lucide-react";
 import { Preferences } from "@/lib/types/profile";
+import { PeriodStartDayPicker } from "../period/PeriodStartDayPicker";
+import { normalizePeriodStartDay } from "@/lib/periodHelpers";
 
 type Props = {
   preferences: Preferences;
+  periodStartDay?: number;
+  isSavingPeriod?: boolean;
+  onPeriodStartDayChange?: (day: number) => void;
   onPreferenceChange: (
     category: keyof Preferences,
     key: string,
@@ -28,13 +33,45 @@ const LANGUAGES = [
 
 const ProfilePreferencesTab: React.FC<Props> = ({
   preferences,
+  periodStartDay = 1,
+  isSavingPeriod = false,
+  onPeriodStartDayChange,
   onPreferenceChange,
 }) => {
+  const normalizedDay = normalizePeriodStartDay(periodStartDay);
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
         <h3 className="mb-4 text-lg text-foreground">Pengaturan Umum</h3>
         <div className="space-y-4">
+          {onPeriodStartDayChange && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div>
+                <label
+                  htmlFor="pref-period-start-day"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
+                >
+                  Periode Awal
+                  {isSavingPeriod && (
+                    <LoaderIcon className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                  )}
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  Pilih periode awal tanggal
+                </p>
+              </div>
+              <div className="w-full sm:w-64">
+                <PeriodStartDayPicker
+                  id="pref-period-start-day"
+                  value={normalizedDay}
+                  disabled={isSavingPeriod}
+                  onChange={onPeriodStartDayChange}
+                  className="h-auto min-h-11 sm:min-h-10 py-2.5 sm:py-2"
+                />
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div>
               <label

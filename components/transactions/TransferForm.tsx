@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { CurrencyInput } from "../ui/CurrencyInput";
 import { Label } from "../ui/label";
 import {
   Select,
@@ -430,17 +431,22 @@ const TransferForm: React.FC<TransferFormProps> = ({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="grid gap-2">
                     <Label htmlFor="transfer-amount">Jumlah</Label>
-                    <Input
+                    <CurrencyInput
                       id="transfer-amount"
-                      type="number"
-                      min={1}
-                      step="any"
                       value={amount}
-                      onChange={(e) => {
-                        setAmount(e.target.value);
+                      onValueChange={(val) => {
+                        setAmount(val);
                         setSubmitError(null);
                       }}
-                      placeholder="500000"
+                      currency={
+                        fromAccount?.currency || toAccount?.currency || "IDR"
+                      }
+                      placeholder={
+                        (fromAccount?.currency || toAccount?.currency || "IDR") ===
+                        "IDR"
+                          ? "500.000"
+                          : "500,000"
+                      }
                       disabled={isSubmitting}
                       required
                     />

@@ -18,7 +18,13 @@ const getTrx = async () => {
 };
 
 const page = async () => {
-  const { data: transactions, summary, pagination, userId } = await getTrx();
+  const {
+    data: transactions,
+    summary,
+    pagination,
+    period,
+    userId,
+  } = await getTrx();
   return (
     <div>
       <TransactionPage
@@ -26,6 +32,7 @@ const page = async () => {
         data={transactions}
         summary={summary}
         pagination={pagination}
+        initialPeriod={period}
       />
     </div>
   );

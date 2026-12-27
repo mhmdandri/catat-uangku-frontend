@@ -19,18 +19,22 @@ export function prepareScopedCategories(
     type: TransactionType;
     scope: Scope;
     groupId?: string | null;
+    userId?: string | null;
     selectedCategory?: Category;
   }
 ): { categories: Category[]; groupCategoryCount: number } {
-  const { type, scope, groupId, selectedCategory } = options;
+  const { type, scope, groupId, userId, selectedCategory } = options;
   const isGroupScope = scope === "group" && Boolean(groupId);
 
   const scoped = categories.filter((cat) => {
     if (cat.type !== type) return false;
     if (isGroupScope) {
-      return cat.group_id === groupId || !cat.group_id;
+      return cat.group_id === groupId || (!cat.group_id && !cat.owner_user_id);
     }
-    return !cat.group_id;
+    if (!cat.group_id) {
+      return !cat.owner_user_id || !userId || cat.owner_user_id === userId;
+    }
+    return userId ? cat.owner_user_id === userId : Boolean(cat.owner_user_id);
   });
 
   const deduped: Category[] = [];
@@ -77,6 +81,10 @@ export function canDeleteCategory(
       return category.owner_user_id === userId;
     }
     return isGroupAdmin;
+  }
+
+  if (scope !== "personal") {
+    return false;
   }
 
   if (category.owner_user_id) {

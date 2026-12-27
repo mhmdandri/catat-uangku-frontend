@@ -150,6 +150,170 @@ export const getCurrencyByCode = (code?: string) =>
 export const getCurrencySymbol = (code?: string) =>
   getCurrencyByCode(code)?.symbol ?? "Rp";
 
+const DOT_THOUSANDS_CURRENCIES = new Set([
+  "IDR",
+  "EUR",
+  "VND",
+  "BRL",
+  "DKK",
+  "NOK",
+  "SEK",
+]);
+
+const ZERO_DECIMAL_CURRENCIES = new Set(["IDR", "JPY", "KRW", "VND"]);
+
+export function getCurrencyInputConfig(currency = "IDR"): {
+  symbol: string;
+  thousandsSep: "." | ",";
+  decimalSep: "," | ".";
+  maxDecimals: number;
+} {
+  const code = (currency || "IDR").toUpperCase();
+  const useDotThousands = DOT_THOUSANDS_CURRENCIES.has(code);
+  return {
+    symbol: getCurrencySymbol(code),
+    thousandsSep: useDotThousands ? "." : ",",
+    decimalSep: useDotThousands ? "," : ".",
+    maxDecimals: ZERO_DECIMAL_CURRENCIES.has(code) ? 0 : 2,
+  };
+}
+
+function addThousandsSeparator(digits: string, sep: "." | ","): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+}
+
+export function formatCurrencyInputNumber(
+  value: number,
+  currency = "IDR"
+): string {
+  if (!Number.isFinite(value) || value === 0) return "";
+  const { thousandsSep, decimalSep, maxDecimals } =
+    getCurrencyInputConfig(currency);
+  const abs = Math.abs(value);
+  const fixed =
+    maxDecimals > 0
+      ? Number(abs.toFixed(maxDecimals)).toString()
+      : String(Math.round(abs));
+  const [intPart, decPart] = fixed.split(".");
+  const formattedInt = addThousandsSeparator(intPart || "0", thousandsSep);
+  return decPart ? `${formattedInt}${decimalSep}${decPart}` : formattedInt;
+}
+
+export function parseCurrencyInput(
+  raw: string,
+  currency = "IDR"
+): { display: string; numeric: number } {
+  const { thousandsSep, decimalSep, maxDecimals } =
+    getCurrencyInputConfig(currency);
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { display: "", numeric: 0 };
+  }
+
+  if (maxDecimals === 0) {
+    const digitsOnly = trimmed.replace(/\D/g, "");
+    if (!digitsOnly) return { display: "", numeric: 0 };
+    const normalizedInt = digitsOnly.replace(/^0+(?=\d)/, "");
+    return {
+      display: addThousandsSeparator(normalizedInt, thousandsSep),
+      numeric: Number(normalizedInt) || 0,
+    };
+  }
+
+  // Strip everything except digits and decimal separator
+  const escapedDec = decimalSep === "." ? "\\." : ",";
+  const cleaned = trimmed.replace(new RegExp(`[^0-9${escapedDec}]`, "g"), "");
+  const sepIndex = cleaned.indexOf(decimalSep);
+
+  let rawInt = cleaned;
+  let rawDec = "";
+  let hasDecimal = false;
+
+  if (sepIndex !== -1) {
+    hasDecimal = true;
+    rawInt = cleaned.slice(0, sepIndex);
+    rawDec = cleaned
+      .slice(sepIndex + 1)
+      .replace(new RegExp(escapedDec, "g"), "")
+      .slice(0, maxDecimals);
+  }
+
+  if (!rawInt && !hasDecimal) {
+    return { display: "", numeric: 0 };
+  }
+
+  const normalizedInt = rawInt ? rawInt.replace(/^0+(?=\d)/, "") : "0";
+  const formattedInt = addThousandsSeparator(normalizedInt, thousandsSep);
+  const display = hasDecimal
+    ? `${formattedInt}${decimalSep}${rawDec}`
+    : formattedInt;
+  const numericStr = rawDec ? `${normalizedInt}.${rawDec}` : normalizedInt;
+
+  return {
+    display,
+    numeric: Number(numericStr) || 0,
+  };
+}
+
+export function parseCurrencyInputToRaw(
+  input: string,
+  currency = "IDR"
+): string {
+  const { decimalSep, maxDecimals } = getCurrencyInputConfig(currency);
+  const trimmed = input.trim();
+  if (!trimmed) return "";
+
+  if (maxDecimals === 0) {
+    const digitsOnly = trimmed.replace(/\D/g, "");
+    if (!digitsOnly) return "";
+    return digitsOnly.replace(/^0+(?=\d)/, "");
+  }
+
+  const escapedDec = decimalSep === "." ? "\\." : ",";
+  const cleaned = trimmed.replace(new RegExp(`[^0-9${escapedDec}]`, "g"), "");
+  const sepIndex = cleaned.indexOf(decimalSep);
+
+  if (sepIndex === -1) {
+    if (!cleaned) return "";
+    return cleaned.replace(/^0+(?=\d)/, "");
+  }
+
+  const rawInt = cleaned.slice(0, sepIndex);
+  const rawDec = cleaned
+    .slice(sepIndex + 1)
+    .replace(new RegExp(escapedDec, "g"), "")
+    .slice(0, maxDecimals);
+  const normalizedInt = rawInt ? rawInt.replace(/^0+(?=\d)/, "") : "0";
+  return `${normalizedInt}.${rawDec}`;
+}
+
+export function formatRawNumericString(
+  rawNumeric: string,
+  currency = "IDR"
+): string {
+  if (!rawNumeric) return "";
+  const { thousandsSep, decimalSep, maxDecimals } =
+    getCurrencyInputConfig(currency);
+
+  const sanitized = rawNumeric.replace(/[^0-9.]/g, "");
+  if (!sanitized) return "";
+
+  const dotIdx = sanitized.indexOf(".");
+  const rawInt = dotIdx === -1 ? sanitized : sanitized.slice(0, dotIdx);
+  const normalizedInt = rawInt ? rawInt.replace(/^0+(?=\d)/, "") : "0";
+  const formattedInt = addThousandsSeparator(normalizedInt, thousandsSep);
+
+  if (maxDecimals === 0 || dotIdx === -1) {
+    return formattedInt;
+  }
+
+  const rawDec = sanitized
+    .slice(dotIdx + 1)
+    .replace(/\./g, "")
+    .slice(0, maxDecimals);
+  return `${formattedInt}${decimalSep}${rawDec}`;
+}
+
 export const formatMoney = (
   amount: number,
   currency = "IDR",

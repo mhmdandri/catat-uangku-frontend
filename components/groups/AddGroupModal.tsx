@@ -1,10 +1,15 @@
 "use client";
-import { useState } from "react";
-import { LoaderIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CalendarRange, LoaderIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { PeriodStartDayPicker } from "../period/PeriodStartDayPicker";
 import { GROUP_PRESET_TYPES } from "@/lib/groupHelpers";
+import {
+  computePeriodPreview,
+  normalizePeriodStartDay,
+} from "@/lib/periodHelpers";
 import type { GroupPayload } from "@/lib/types/group";
 
 type Props = {
@@ -33,13 +38,24 @@ function AddGroupForm({
 }: FormProps) {
   const [name, setName] = useState(initialData?.name ?? "");
   const [type, setType] = useState(initialData?.type ?? "Keluarga");
+  const [periodStartDay, setPeriodStartDay] = useState<number>(
+    normalizePeriodStartDay(initialData?.period_start_day)
+  );
+  const periodPreview = useMemo(
+    () => computePeriodPreview(periodStartDay),
+    [periodStartDay]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedType = type.trim();
     if (!trimmedName || !trimmedType) return;
-    await onSubmit({ name: trimmedName, type: trimmedType });
+    await onSubmit({
+      name: trimmedName,
+      type: trimmedType,
+      period_start_day: periodStartDay,
+    });
   };
 
   return (
@@ -81,6 +97,21 @@ function AddGroupForm({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm text-muted-foreground">
+          Tanggal Mulai Periode Bulanan
+        </label>
+        <PeriodStartDayPicker
+          value={periodStartDay}
+          onChange={setPeriodStartDay}
+          disabled={isLoading}
+        />
+        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <CalendarRange className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+          Periode aktif: <strong className="font-medium text-foreground">{periodPreview.label}</strong>
+        </p>
       </div>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -125,7 +156,7 @@ export default function AddGroupModal({
 
         {open && (
           <AddGroupForm
-            key={`${mode}-${initialData?.name ?? ""}-${initialData?.type ?? ""}`}
+            key={`${mode}-${initialData?.name ?? ""}-${initialData?.type ?? ""}-${initialData?.period_start_day ?? 1}`}
             initialData={initialData}
             mode={mode}
             isLoading={isLoading}

@@ -26,6 +26,7 @@ const ProfilePage = () => {
   const { user, setUser, isLoading: isUserLoading } = useUser();
   const searchParams = useSearchParams();
   const [saving, setSaving] = useState(false);
+  const [savingPeriod, setSavingPeriod] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [deletingAvatar, setDeletingAvatar] = useState(false);
@@ -56,7 +57,8 @@ const ProfilePage = () => {
   });
   const mapProfileToUserProfile = (
     profile: Profile | null | undefined,
-    fallbackName: string
+    fallbackName: string,
+    fallbackPeriodStartDay?: number
   ): AuthMeResponse["userProfile"] => ({
     firstName: profile?.first_name || fallbackName || "",
     lastName: profile?.last_name ?? "",
@@ -64,6 +66,7 @@ const ProfilePage = () => {
     address: profile?.address ?? "",
     bio: profile?.bio ?? "",
     avatarUrl: profile?.avatar_url ?? "",
+    periodStartDay: profile?.period_start_day ?? fallbackPeriodStartDay ?? 1,
   });
   useEffect(() => {
     if (!user) {
@@ -227,6 +230,38 @@ const ProfilePage = () => {
     }
   };
 
+  const handlePeriodStartDayChange = async (nextDay: number) => {
+    if (savingPeriod) return;
+    try {
+      setSavingPeriod(true);
+      const updatedProfile = await put<{ data: Profile }>("/profile", {
+        period_start_day: nextDay,
+      });
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              userProfile: mapProfileToUserProfile(
+                updatedProfile.data,
+                prev.data.name,
+                nextDay
+              ),
+            }
+          : prev
+      );
+      toastSuccess(`Periode bulanan pribadi diubah ke mulai tanggal ${nextDay}`);
+    } catch (error) {
+      toastError(
+        getFriendlyErrorMessage(error, {
+          context: "profile",
+          fallback: "Gagal menyimpan periode bulanan. Silakan coba lagi.",
+        })
+      );
+    } finally {
+      setSavingPeriod(false);
+    }
+  };
+
   const handlePreferenceChange = (
     category: keyof Preferences,
     key: string,
@@ -304,6 +339,11 @@ const ProfilePage = () => {
           {activeTab === "preferences" && (
             <ProfilePreferencesTab
               preferences={preferences}
+              periodStartDay={user.userProfile.periodStartDay ?? 1}
+              isSavingPeriod={savingPeriod}
+              onPeriodStartDayChange={(day) =>
+                void handlePeriodStartDayChange(day)
+              }
               onPreferenceChange={handlePreferenceChange}
             />
           )}
