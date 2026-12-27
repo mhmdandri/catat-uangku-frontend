@@ -27,6 +27,7 @@ export type AuthMeUserProfile = {
   bio: string;
   avatarUrl: string;
   periodStartDay?: number;
+  buddyConfig?: string;
 };
 
 export type AuthMeData = {

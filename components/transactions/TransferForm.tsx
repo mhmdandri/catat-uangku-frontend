@@ -11,6 +11,7 @@ import type { Category } from "@/lib/types/category";
 import type { Group, GroupListResponse } from "@/lib/types/group";
 import type { TransferRequest, TransferResponse } from "@/lib/types/transfer";
 import { useUser } from "../providers/UserProvider";
+import { useBuddyStore } from "@/store/useBuddyStore";
 import { Button } from "../ui/button";
 import CategoryIcon from "../ui/CategoryIcon";
 import {
@@ -273,6 +274,20 @@ const TransferForm: React.FC<TransferFormProps> = ({
         "/transactions/transfer",
         payload
       );
+      const shortAmount =
+        numericAmount >= 1_000_000
+          ? `${(numericAmount / 1_000_000).toFixed(1).replace(/\.0$/, "")}jt`
+          : numericAmount >= 1_000
+            ? `${Math.round(numericAmount / 1_000)}rb`
+            : `${Math.round(numericAmount)}`;
+      useBuddyStore.getState().triggerReaction({
+        type: "transfer",
+        tag: "Transfer Berhasil",
+        message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
+        burstType: "transfer",
+        burstLabel: `⇄ Rp${shortAmount}`,
+        durationMs: 2600,
+      });
       toastSuccess("Transfer berhasil");
       resetForm();
       onClose();
