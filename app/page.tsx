@@ -43,7 +43,9 @@ export default function Home() {
     <div className="min-h-dvh bg-linear-to-b from-emerald-50 to-white dark:from-zinc-950 dark:via-zinc-950 dark:to-black transition-colors text-foreground">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
       />
       <NavBar />
       <Hero />

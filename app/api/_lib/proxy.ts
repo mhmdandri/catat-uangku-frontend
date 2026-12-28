@@ -5,9 +5,11 @@ import {
   BACKEND_BASE,
   clearCookieOptions,
   type CookieOptions,
+  extractRefreshTokenCookie,
   tokenCookieOptions,
 } from "@/app/api/_lib/cookies";
 import { validateCsrfOrigin } from "@/app/api/_lib/csrf";
+import { extractClientIp } from "@/app/api/_lib/client-ip";
 
 type CookieMutation = {
   name: string;
@@ -67,12 +69,18 @@ async function refreshTokens(
     };
   }
 
+  const refreshHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+    Cookie: `refresh_token=${refreshToken}`,
+  };
+  const clientIp = extractClientIp(req);
+  if (clientIp) {
+    refreshHeaders["X-Forwarded-For"] = clientIp;
+  }
+
   const res = await fetch(`${BACKEND_BASE}/auth/refresh`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Cookie: `refresh_token=${refreshToken}`,
-    },
+    headers: refreshHeaders,
     cache: "no-store",
   });
 
@@ -83,10 +91,13 @@ async function refreshTokens(
   if (!res.ok || !data?.access_token) {
     return {
       ok: false,
-      cookies: [
-        clearTokenCookie("access_token"),
-        clearTokenCookie("refresh_token"),
-      ],
+      cookies:
+        res.status === 401
+          ? [
+              clearTokenCookie("access_token"),
+              clearTokenCookie("refresh_token"),
+            ]
+          : [],
     };
   }
   const cookiesToSet: CookieMutation[] = [
@@ -96,6 +107,16 @@ async function refreshTokens(
       options: tokenCookieOptions(ACCESS_MAX_AGE),
     },
   ];
+
+  // [M02] Simpan refresh_token baru hasil rotasi dari backend
+  const rotatedRefresh = extractRefreshTokenCookie(res.headers);
+  if (rotatedRefresh) {
+    cookiesToSet.push({
+      name: "refresh_token",
+      value: rotatedRefresh.value,
+      options: tokenCookieOptions(rotatedRefresh.maxAge),
+    });
+  }
 
   return { ok: true, accessToken: data.access_token, cookies: cookiesToSet };
 }
@@ -122,6 +143,10 @@ export async function proxyJson(req: NextRequest, opts: ProxyOptions) {
   }
 
   const headers = new Headers(headerInit);
+  const clientIp = extractClientIp(req);
+  if (clientIp && !headers.has("X-Forwarded-For")) {
+    headers.set("X-Forwarded-For", clientIp);
+  }
   const shouldSetContentType =
     contentType !== null &&
     body !== undefined &&
@@ -200,6 +225,10 @@ export async function proxyJson(req: NextRequest, opts: ProxyOptions) {
   }
 
   const out = NextResponse.json(data, { status: backendRes.status });
+  const retryAfter = backendRes.headers.get("retry-after");
+  if (retryAfter) {
+    out.headers.set("Retry-After", retryAfter);
+  }
   cookieMutations.forEach((c) => out.cookies.set(c.name, c.value, c.options));
   if (forwardSetCookies) {
     getSetCookieHeaders(backendRes.headers).forEach((c) =>

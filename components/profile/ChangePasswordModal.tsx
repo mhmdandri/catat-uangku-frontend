@@ -30,8 +30,20 @@ const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await put<{ message: string }>("/users/password", passwordFormData);
-      toastSuccess("Password berhasil diubah");
+      const res = await put<{ message: string; reauth_required?: boolean }>(
+        "/users/password",
+        passwordFormData
+      );
+      toastSuccess(
+        res?.reauth_required
+          ? "Password berhasil diubah. Silakan masuk kembali."
+          : "Password berhasil diubah"
+      );
+      if (res?.reauth_required && typeof window !== "undefined") {
+        setTimeout(() => {
+          window.location.href = "/auth?sign=login";
+        }, 1200);
+      }
     } catch (error) {
       toastError(
         getFriendlyErrorMessage(error, {
