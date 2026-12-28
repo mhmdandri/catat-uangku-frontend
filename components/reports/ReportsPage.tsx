@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { get, put } from "@/lib/axios";
 import { useUser } from "@/components/providers/UserProvider";
+import { useDataSyncStore } from "@/store/useDataSyncStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -163,6 +164,12 @@ export default function ReportsPage() {
       }),
     [dateRange, fetchReport, periodPreset],
   );
+
+  const dataVersion = useDataSyncStore((s) => s.dataVersion);
+  useEffect(() => {
+    if (dataVersion === 0 || isUserLoading || !user?.data?.id) return;
+    void reloadCurrentReport();
+  }, [dataVersion, isUserLoading, reloadCurrentReport, user?.data?.id]);
 
   const handleSelectPreset = (preset: Exclude<PeriodPreset, "custom">) => {
     setPeriodPreset(preset);

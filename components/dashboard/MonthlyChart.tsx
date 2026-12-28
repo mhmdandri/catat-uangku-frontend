@@ -24,13 +24,26 @@ interface MonthlyFinanceChartProps {
   isLoading?: boolean;
 }
 
+function formatCompactAxis(value: number) {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000) {
+    return `${(value / 1_000_000_000).toFixed(abs % 1_000_000_000 === 0 ? 0 : 1)}M`;
+  }
+  if (abs >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1)}jt`;
+  }
+  if (abs >= 1_000) {
+    return `${(value / 1_000).toFixed(0)}rb`;
+  }
+  return `${value}`;
+}
+
 export function MonthlyFinanceChart({
   data,
   title = "Grafik Keuangan Bulanan",
-  height = 300,
   isLoading = false,
 }: MonthlyFinanceChartProps) {
-  const axisStyle = { fill: "var(--muted-foreground)" };
+  const axisStyle = { fill: "var(--muted-foreground)", fontSize: 12 };
   const tooltipStyle = {
     backgroundColor: "var(--card)",
     borderColor: "var(--border)",
@@ -69,11 +82,16 @@ export function MonthlyFinanceChart({
             </p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={height}>
-            <BarChart data={data}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <XAxis dataKey="month" tick={axisStyle} />
-              <YAxis tick={axisStyle} />
+              <YAxis
+                tick={axisStyle}
+                width={52}
+                tickFormatter={(value) => formatCompactAxis(Number(value ?? 0))}
+              />
               <Tooltip
+                cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
                 contentStyle={tooltipStyle}
                 labelStyle={{ color: "var(--foreground)" }}
                 itemStyle={{ color: "var(--foreground)" }}
@@ -82,8 +100,8 @@ export function MonthlyFinanceChart({
                 }
               />
               <Legend wrapperStyle={{ color: "var(--muted-foreground)" }} />
-              <Bar dataKey="income" fill="#10b981" name="Pemasukan" />
-              <Bar dataKey="expense" fill="#ef4444" name="Pengeluaran" />
+              <Bar dataKey="income" fill="#10b981" name="Pemasukan" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="expense" fill="#ef4444" name="Pengeluaran" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}

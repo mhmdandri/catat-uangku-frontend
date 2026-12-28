@@ -14,6 +14,7 @@ import AddTransaction from "@/components/transactions/AddTransaction";
 import TransferForm from "@/components/transactions/TransferForm";
 import { useModalStore } from "@/store/useModalStore";
 import { useBuddyStore } from "@/store/useBuddyStore";
+import { useDataSyncStore } from "@/store/useDataSyncStore";
 import { computeBuddyMood } from "@/lib/types/buddy";
 import { useUser } from "@/components/providers/UserProvider";
 import { get } from "@/lib/axios";
@@ -76,13 +77,15 @@ export default function DashboardPage() {
     }
   }, [isUserLoading, user?.data?.id]);
 
+  const dataVersion = useDataSyncStore((s) => s.dataVersion);
+
   useEffect(() => {
     if (!isUserLoading && user?.data?.id) {
       void fetchDashboardSummary();
     } else if (!isUserLoading && !user?.data?.id) {
       setIsSummaryLoading(false);
     }
-  }, [fetchDashboardSummary, isUserLoading, user?.data?.id]);
+  }, [fetchDashboardSummary, isUserLoading, user?.data?.id, dataVersion]);
 
   const isLoading = isUserLoading || (isSummaryLoading && !summary);
 

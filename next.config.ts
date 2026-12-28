@@ -27,6 +27,10 @@ if (apiUrl) {
   }
 }
 
+const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 // Content-Security-Policy-Report-Only diterapkan terlebih dahulu sebelum enforcement
 // agar kompatibel dengan Next.js hydration, Cloudflare Turnstile, Google OAuth, dan aset gambar.
 const cspReportOnly = [
@@ -55,6 +59,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  ...(devOrigins.length > 0 ? { allowedDevOrigins: devOrigins } : {}),
   agentRules: false,
   experimental: {
     agentUpgrade: false,

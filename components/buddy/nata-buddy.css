@@ -280,12 +280,30 @@
 .nata-burst-pill { animation: nata-burst-float 1.3s ease-out forwards; }
 .nata-confetti { animation: nata-confetti-fall 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
+/* Nata AI interactive states */
+@keyframes nata-ai-thinking {
+  0%, 100% { transform: translateY(0px) rotate(-3deg); }
+  50% { transform: translateY(-4px) rotate(4deg); }
+}
+@keyframes nata-ai-searching {
+  0%, 100% { transform: translateX(-4px) rotate(-2deg); }
+  50% { transform: translateX(4px) rotate(2deg); }
+}
+@keyframes nata-ai-typing {
+  0%, 100% { transform: translateY(0px) scale(1, 1); }
+  45% { transform: translateY(-5px) scale(0.98, 1.03); }
+}
+.nata-ai-thinking { transform-origin: 100px 145px; animation: nata-ai-thinking 2.1s ease-in-out infinite; }
+.nata-ai-searching { transform-origin: 100px 145px; animation: nata-ai-searching 1.6s ease-in-out infinite; }
+.nata-ai-typing { transform-origin: 100px 150px; animation: nata-ai-typing 0.72s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .nata-anim-float, .nata-anim-happy, .nata-anim-balanced, .nata-anim-worried,
   .nata-anim-alert, .nata-anim-gentle-tilt, .nata-anim-gentle-sigh, .nata-anim-sleepy, .nata-micro-hop, .nata-micro-tilt,
   .nata-micro-peek, .nata-micro-dance, .nata-micro-squish, .nata-micro-yawn,
   .nata-micro-sigh, .nata-sec-sprout, .nata-sec-tail-l, .nata-sec-tail-r,
-  .nata-sec-ponytail, .nata-sec-pom {
+  .nata-sec-ponytail, .nata-sec-pom,
+  .nata-ai-thinking, .nata-ai-searching, .nata-ai-typing {
     animation: none !important;
   }
 }

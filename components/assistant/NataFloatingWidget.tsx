@@ -1,0 +1,95 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Maximize2, X } from "lucide-react";
+import { NataBuddyAvatar } from "@/components/buddy/NataBuddyAvatar";
+import { NataAssistantChat } from "@/components/assistant/NataAssistantChat";
+import { useBuddyStore } from "@/store/useBuddyStore";
+import { useAssistantStore } from "@/store/useAssistantStore";
+
+export function NataFloatingWidget() {
+  const pathname = usePathname();
+  const isOpen = useAssistantStore((s) => s.isWidgetOpen);
+  const isFabMenuOpen = useAssistantStore((s) => s.isFabMenuOpen);
+  const aiState = useAssistantStore((s) => s.aiState);
+  const toggleWidget = useAssistantStore((s) => s.toggleWidget);
+  const setWidgetOpen = useAssistantStore((s) => s.setWidgetOpen);
+
+  const buddyConfig = useBuddyStore((s) => s.config);
+  const buddyMood = useBuddyStore((s) => s.mood);
+
+  // Hide floating widget on the dedicated /dashboard/assistant page
+  if (pathname?.startsWith("/dashboard/assistant")) {
+    return null;
+  }
+
+  // On mobile, some dashboard pages show the "+" FAB at the bottom-right above BottomTabs
+  const hasMobileFab =
+    pathname === "/dashboard" ||
+    pathname?.startsWith("/dashboard/transactions") ||
+    pathname?.startsWith("/dashboard/accounts") ||
+    pathname === "/dashboard/groups";
+
+  const mobileBottomClass = hasMobileFab
+    ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
+    : "bottom-[calc(5.25rem+env(safe-area-inset-bottom))]";
+
+  return (
+    <>
+      {isOpen && (
+        <>
+          {/* Subtle backdrop on mobile so the chat sheet feels anchored */}
+          <div
+            onClick={() => setWidgetOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] sm:hidden"
+          />
+
+          <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] top-12 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl sm:inset-auto sm:bottom-[calc(10rem)] sm:right-4 sm:top-auto sm:z-50 sm:h-[min(680px,calc(100dvh-7.5rem))] sm:w-[min(410px,calc(100vw-2rem))] sm:rounded-2xl sm:border lg:bottom-24 lg:right-6">
+            <div className="min-h-0 flex-1">
+              <NataAssistantChat
+                compact
+                headerActions={
+                  <>
+                    <Link
+                      href="/dashboard/assistant"
+                      onClick={() => setWidgetOpen(false)}
+                      title="Buka halaman penuh"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setWidgetOpen(false)}
+                      title="Tutup chat"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                }
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={toggleWidget}
+          aria-label="Buka Nata AI"
+          className={`fixed right-4 z-50 flex h-13 w-13 items-center justify-center overflow-hidden rounded-full border-[3px] border-emerald-500 bg-card shadow-lg transition hover:scale-105 active:scale-95 ${mobileBottomClass} ${isFabMenuOpen ? "hidden lg:flex" : ""} lg:bottom-6 lg:right-6 lg:h-14 lg:w-14`}
+        >
+          <NataBuddyAvatar
+            config={buddyConfig}
+            mood={buddyMood}
+            aiState={aiState}
+            tight
+          />
+        </button>
+      )}
+    </>
+  );
+}

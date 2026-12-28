@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { Navbar } from "@/components/layout/dashboard/Navbar";
 import { Sidebar } from "@/components/layout/dashboard/Sidebar";
 import { BottomTabs } from "@/components/layout/dashboard/mobile/BottomTabs";
@@ -11,8 +12,12 @@ import { AuthMeResponse } from "@/lib/types/auth";
 import { useNotificationPolling } from "@/hooks/useNotificationPolling";
 import { useNotificationStore } from "@/store/useNotificationStore";
 import { useBuddyStore } from "@/store/useBuddyStore";
+import { useAssistantStore } from "@/store/useAssistantStore";
+import { NataFloatingWidget } from "@/components/assistant/NataFloatingWidget";
 
 export function DashboardClient({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAssistantPage = Boolean(pathname?.startsWith("/dashboard/assistant"));
   const { startLoading, stopLoading } = useLoadingStore();
   const [user, setUser] = useState<AuthMeResponse | null>(null);
   const [isUserLoading, setIsUserLoading] = useState(true);
@@ -23,6 +28,7 @@ export function DashboardClient({ children }: { children: ReactNode }) {
   const redirectToLogin = useCallback((preserveRedirect = false) => {
     setUser(null);
     useNotificationStore.getState().reset();
+    useAssistantStore.getState().clearMessages();
     if (
       preserveRedirect &&
       typeof window !== "undefined" &&
@@ -94,10 +100,17 @@ export function DashboardClient({ children }: { children: ReactNode }) {
             isLoggingOut={isLoggingOut}
           />
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6">
+          <div
+            className={
+              isAssistantPage
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-3 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-4 lg:p-6 lg:pb-6"
+                : "flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-6"
+            }
+          >
             {children}
           </div>
           <FloatingButton />
+          <NataFloatingWidget />
           <BottomTabs />
         </main>
       </div>

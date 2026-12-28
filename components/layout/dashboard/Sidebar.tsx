@@ -8,6 +8,7 @@ import {
   CreditCard,
   Bell,
   Users,
+  Sparkles,
 } from "lucide-react";
 import clsx from "clsx";
 import { Skeleton } from "../../ui/skeleton";
@@ -61,6 +62,11 @@ export function Sidebar({
       href: "/dashboard/notifications",
       label: "Notifikasi",
       icon: Bell,
+    },
+    {
+      href: "/dashboard/assistant",
+      label: "Nata AI",
+      icon: Sparkles,
     },
   ];
   return (

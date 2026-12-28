@@ -17,6 +17,7 @@ import { AddAccountModal } from "./AddAccountModal";
 import AddTransaction from "../transactions/AddTransaction";
 import TransferForm from "../transactions/TransferForm";
 import { useModalStore } from "@/store/useModalStore";
+import { useDataSyncStore } from "@/store/useDataSyncStore";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import ModalDelete from "./ModalDelete";
@@ -73,6 +74,7 @@ const AccountPage: React.FC = () => {
     is_shared: false,
     is_active: true,
   });
+  const dataVersion = useDataSyncStore((s) => s.dataVersion);
   useEffect(() => {
     let active = true;
     if (!user?.data.id) {
@@ -105,7 +107,7 @@ const AccountPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user?.data.id]);
+  }, [user?.data.id, dataVersion]);
   const loadTransactionsForAccount = useCallback(
     async (accountId: string) => {
       if (

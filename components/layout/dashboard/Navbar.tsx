@@ -62,6 +62,10 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
       },
     ],
   },
+  "/dashboard/assistant": {
+    title: "Nata AI",
+    description: "Tanya arus kas atau buat draf transaksi bareng Nata",
+  },
   "/dashboard/transactions": {
     title: "Transaksi",
     description: "Kelola dan pantau semua transaksi keuanganmu",

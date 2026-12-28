@@ -15,6 +15,7 @@ import AddTransaction from "./AddTransaction";
 import EditTransaction from "./EditTransaction";
 import TransferForm from "./TransferForm";
 import { useModalStore } from "@/store/useModalStore";
+import { useDataSyncStore } from "@/store/useDataSyncStore";
 import { useUser } from "../providers/UserProvider";
 import { del, get } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
@@ -316,6 +317,12 @@ export default function TransactionPage({
       cancelPendingSearch();
     };
   }, [activeUserId, cancelPendingSearch, fetchTransactions, searchQuery]);
+
+  const dataVersion = useDataSyncStore((s) => s.dataVersion);
+  useEffect(() => {
+    if (dataVersion === 0 || !activeUserId) return;
+    void fetchTransactions();
+  }, [activeUserId, dataVersion, fetchTransactions]);
 
   const openFilterModal = useCallback(() => {
     setFilterStartDate(dateRange.start ?? "");
