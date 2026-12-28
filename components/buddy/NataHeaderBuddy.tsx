@@ -64,13 +64,16 @@ export function NataHeaderBuddy() {
         );
         if (cancelled || !res.data) return;
         const cm = res.data.current_month;
+        const primarySummary =
+          res.data.accounts_summary?.find((s) => s.currency === "IDR") ??
+          res.data.accounts_summary?.[0];
         setMoodSnapshot(
           computeBuddyMood({
             totalIncome: cm?.total_income ?? 0,
             totalExpense: cm?.total_expense ?? 0,
             transactionCount: cm?.transaction_count ?? 0,
             accountCount: res.data.accounts?.length ?? 0,
-            totalBalance: res.data.accounts_summary?.[0]?.totalBalance ?? 0,
+            totalBalance: primarySummary?.totalBalance ?? 0,
             topCategoryName: res.data.expense_by_category?.[0]?.name,
           })
         );
