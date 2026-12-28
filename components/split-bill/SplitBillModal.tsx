@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Loader2, Plus, Trash2, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Camera, ImagePlus, Loader2, Plus, ScanText, Trash2, Users, X } from "lucide-react";
 import { get, post } from "@/lib/axios";
+import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
 import { useUser } from "@/components/providers/UserProvider";
+import { useDataSyncStore } from "@/store/useDataSyncStore";
 import { toastError, toastSuccess } from "@/lib/toast";
 import type { Account, AccountListResponse } from "@/lib/types/account";
 import type { Category } from "@/lib/types/category";
@@ -67,6 +69,12 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
+  const [isScanningOcr, setIsScanningOcr] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
+  const [ocrExpectedTotal, setOcrExpectedTotal] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+
   useEffect(() => {
     if (!isOpen) return;
     setParticipants([
@@ -84,6 +92,7 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
     setRecordExpense(false);
     setAccountId("");
     setCategoryId("");
+    setOcrExpectedTotal(null);
     setDate(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }));
   }, [isOpen, payerName]);
 
@@ -187,6 +196,78 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
     );
   }
 
+  async function handleScanReceipt(file: File | null | undefined) {
+    if (!file || isScanningOcr || submitting) return;
+    setIsScanningOcr(true);
+    setOcrProgress({ status: "Membaca struk di perangkatmu...", progress: 5 });
+    try {
+      const ocrText = await extractReceiptText(file, (info) => setOcrProgress(info));
+      console.debug("[SplitBill OCR raw]", ocrText);
+      setOcrProgress({ status: "Merapikan item dengan Nata AI...", progress: 95 });
+
+      const res = await post<{
+        data: {
+          title?: string;
+          tax_amount?: number;
+          service_amount?: number;
+          discount_amount?: number;
+          total_amount?: number;
+          items?: Array<{ name: string; unit_price: number; quantity: number }>;
+        };
+      }>("/split-bills/parse-receipt", { ocr_text: ocrText });
+
+      const parsed = res?.data;
+      if (!parsed || !parsed.items || parsed.items.length === 0) {
+        if (parsed?.total_amount && parsed.total_amount > 0) {
+          setSplitType("equal");
+          setTotalAmount(String(Math.round(parsed.total_amount)));
+          if (parsed.title) setTitle(parsed.title);
+          toastSuccess("Total struk terbaca! Item kurang jelas, diset ke Bagi Rata.");
+        } else {
+          toastError("Struk kurang jelas terbaca. Silakan coba foto ulang atau isi manual.");
+        }
+        return;
+      }
+
+      const defaultKeys = participants.map((p) => p.key);
+      if (parsed.title && !title.trim()) setTitle(parsed.title);
+      setSplitType("itemized");
+      setTaxAmount(parsed.tax_amount ? String(Math.round(parsed.tax_amount)) : "");
+      setServiceAmount(parsed.service_amount ? String(Math.round(parsed.service_amount)) : "");
+      setDiscountAmount(parsed.discount_amount ? String(Math.round(parsed.discount_amount)) : "");
+      setOcrExpectedTotal(
+        parsed.total_amount && parsed.total_amount > 0
+          ? Math.round(parsed.total_amount)
+          : null
+      );
+      setItems(
+        parsed.items.map((it, idx) => ({
+          id: `ocr-${Date.now()}-${idx}`,
+          name: it.name,
+          unitPrice: String(Math.round(it.unit_price)),
+          quantity: String(Math.max(1, it.quantity || 1)),
+          participantKeys: defaultKeys.length > 0 ? [defaultKeys[0]] : [],
+        }))
+      );
+      toastSuccess(`${parsed.items.length} item berhasil dibaca! Tinggal pilih peserta per item.`);
+    } catch (err) {
+      const maybeAxios = err as { response?: { data?: { error?: string } } };
+      toastError(
+        maybeAxios?.response?.data?.error ||
+          (err instanceof Error ? err.message : "Gagal memindai struk.")
+      );
+    } finally {
+      setIsScanningOcr(false);
+      setOcrProgress(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+    }
+  }
+
+  function onFilePick(e: ChangeEvent<HTMLInputElement>) {
+    void handleScanReceipt(e.target.files?.[0]);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) {
@@ -248,6 +329,9 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
       };
 
       const res = await post<{ data: SplitBill }>("/split-bills", payload);
+      if (recordExpense) {
+        useDataSyncStore.getState().bumpDataVersion();
+      }
       toastSuccess("Split bill berhasil dibuat");
       onCreated(res.data);
       onClose();
@@ -282,6 +366,70 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-5 text-sm">
+          {/* Primary OCR Struk Shortcut */}
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={onFilePick}
+              className="hidden"
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={onFilePick}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-emerald-300">
+                <ScanText className="h-4 w-4 shrink-0" />
+                <span>
+                  <strong className="font-semibold">Scan Struk (OCR + AI)</strong> — otomatis isi item, pajak &amp; diskon
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={isScanningOcr || submitting}
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Kamera
+                </button>
+                <button
+                  type="button"
+                  disabled={isScanningOcr || submitting}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-background/60 px-2.5 py-1.5 text-[11px] font-medium text-emerald-300 hover:bg-background disabled:opacity-50"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  File
+                </button>
+              </div>
+            </div>
+            {isScanningOcr && ocrProgress && (
+              <div className="mt-2.5">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    {ocrProgress.status}
+                  </span>
+                  <span className="tabular-nums font-semibold">{ocrProgress.progress}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-background/80">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-200"
+                    style={{ width: `${ocrProgress.progress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Title & Date */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="space-y-1 sm:col-span-2">
@@ -536,6 +684,12 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
                   {formatRp(computedTotal)}
                 </span>
               </div>
+              {ocrExpectedTotal !== null &&
+                Math.abs(computedTotal - ocrExpectedTotal) > 500 && (
+                  <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-300">
+                    Total item berbeda dari total struk ({formatRp(ocrExpectedTotal)}). Cek ulang harga atau item yang mungkin terlewat ya.
+                  </p>
+                )}
             </div>
           )}
 

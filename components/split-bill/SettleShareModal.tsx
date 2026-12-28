@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, X } from "lucide-react";
 import { get, put } from "@/lib/axios";
 import { useUser } from "@/components/providers/UserProvider";
+import { useDataSyncStore } from "@/store/useDataSyncStore";
 import { toastError, toastSuccess } from "@/lib/toast";
 import type { Account, AccountListResponse } from "@/lib/types/account";
 import type { Category } from "@/lib/types/category";
@@ -44,7 +45,14 @@ export function SettleShareModal({ bill, share, onClose, onSettled }: Props) {
           .filter((c) => c.type === "income")
           .sort((a, b) => a.name.localeCompare(b.name));
         setCategories(incomeCats);
-        if (incomeCats.length > 0) setCategoryId(incomeCats[0].id);
+        const splitBillCat = incomeCats.find(
+          (c) => c.name.toLowerCase() === "split bill"
+        );
+        if (splitBillCat) {
+          setCategoryId(splitBillCat.id);
+        } else if (incomeCats.length > 0) {
+          setCategoryId(incomeCats[0].id);
+        }
       } catch {
         // ignore
       }
@@ -69,6 +77,9 @@ export function SettleShareModal({ bill, share, onClose, onSettled }: Props) {
           ...(recordIncome ? { account_id: accountId, category_id: categoryId } : {}),
         }
       );
+      if (recordIncome) {
+        useDataSyncStore.getState().bumpDataVersion();
+      }
       toastSuccess(`${share.display_name} ditandai lunas`);
       onSettled(res.data);
       onClose();

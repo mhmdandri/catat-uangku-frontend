@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Plus,
   ReceiptText,
   Trash2,
 } from "lucide-react";
-import { del, get } from "@/lib/axios";
+import { del, get, post } from "@/lib/axios";
 import { useUser } from "@/components/providers/UserProvider";
 import { toastError, toastSuccess } from "@/lib/toast";
 import type {
@@ -23,20 +25,35 @@ function formatRp(amount: number) {
   return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
-function buildWhatsAppText(bill: SplitBill) {
+function getItemsForParticipant(bill: SplitBill, displayName: string) {
+  if (bill.split_type !== "itemized" || !bill.items?.length) return [];
+  const target = displayName.trim().toLowerCase();
+  return bill.items
+    .filter((it) =>
+      (it.assigned_names ?? []).some((n) => n.trim().toLowerCase() === target)
+    )
+    .map((it) => {
+      const shareCount = Math.max(1, it.assigned_names?.length ?? 1);
+      const qtyLabel = it.quantity > 1 ? `${it.quantity}× ` : "";
+      const sharedLabel = shareCount > 1 ? ` (÷${shareCount})` : "";
+      return `${qtyLabel}${it.name}${sharedLabel}`;
+    });
+}
+
+function buildShareMessage(bill: SplitBill, share: SplitBillShare, linkUrl: string) {
+  const personItems = getItemsForParticipant(bill, share.display_name);
   const lines = [
-    `*Split Bill — ${bill.title}*`,
-    `Tanggal: ${bill.date}`,
-    `Total: ${formatRp(bill.total_amount)} (dibayar ${bill.paid_by_name})`,
-    "",
+    `Hai ${share.display_name}, ini tagihan Split Bill *${bill.title}*`,
+    `Bagianmu: ${formatRp(share.amount_owed)} (dibayar ${bill.paid_by_name})`,
   ];
-  for (const sh of bill.shares) {
-    const status = sh.is_paid ? "Lunas" : "Belum";
-    lines.push(`• ${sh.display_name} — ${formatRp(sh.amount_owed)} (${status})`);
+  if (personItems.length > 0) {
+    lines.push(...personItems.map((item) => `• ${item}`));
   }
-  if (bill.description) {
-    lines.push("", bill.description);
-  }
+  lines.push(
+    "",
+    "Konfirmasi pembayaranmu lewat link ini (berlaku 1x isi):",
+    linkUrl
+  );
   return lines.join("\n");
 }
 
@@ -47,10 +64,15 @@ export function SplitBillsPage() {
   const [filter, setFilter] = useState<"all" | "open" | "settled">("all");
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [expandedBillIds, setExpandedBillIds] = useState<Record<string, boolean>>({});
   const [settleTarget, setSettleTarget] = useState<{
     bill: SplitBill;
     share: SplitBillShare;
   } | null>(null);
+
+  function toggleExpand(billId: string) {
+    setExpandedBillIds((prev) => ({ ...prev, [billId]: !prev[billId] }));
+  }
 
   const fetchAll = useCallback(async () => {
     if (!user?.data?.id) return;
@@ -78,12 +100,21 @@ export function SplitBillsPage() {
     }
   }, [fetchAll, isUserLoading, user?.data?.id]);
 
-  async function handleCopyWA(bill: SplitBill) {
+  async function handleCopyShareMessage(bill: SplitBill, share: SplitBillShare) {
     try {
-      await navigator.clipboard.writeText(buildWhatsAppText(bill));
-      toastSuccess("Ringkasan disalin untuk WhatsApp!");
+      const res = await post<{ data: { token: string } }>(
+        `/split-bills/shares/${share.id}/link`,
+        {}
+      );
+      const token = res?.data?.token;
+      if (!token) throw new Error("Token tidak tersedia");
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const linkUrl = `${origin}/split-bill/pay/${token}`;
+      await navigator.clipboard.writeText(buildShareMessage(bill, share, linkUrl));
+      toastSuccess(`Pesan & link konfirmasi untuk ${share.display_name} disalin!`);
+      void fetchAll();
     } catch {
-      toastError("Gagal menyalin teks");
+      toastError("Gagal membuat atau menyalin link pesan");
     }
   }
 
@@ -224,60 +255,177 @@ export function SplitBillsPage() {
 
               {/* Shares */}
               <div className="mt-3 space-y-1.5 border-t border-border pt-3">
-                {bill.shares.map((sh) => (
-                  <div
-                    key={sh.id}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-background/60 px-3 py-2 text-xs"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-medium text-foreground">
-                        {sh.display_name}
-                      </span>
-                      {sh.is_payer && (
-                        <span className="text-[10px] text-muted-foreground">(Pembayar)</span>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {formatRp(sh.amount_owed)}
-                      </span>
-                      {sh.is_paid ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Lunas
+                {bill.shares.map((sh) => {
+                  const personItems = getItemsForParticipant(bill, sh.display_name);
+                  return (
+                    <div
+                      key={sh.id}
+                      className="flex items-start justify-between gap-2 rounded-lg bg-background/60 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate font-medium text-foreground">
+                            {sh.display_name}
+                          </span>
+                          {sh.is_payer && (
+                            <span className="text-[10px] text-muted-foreground">(Pembayar)</span>
+                          )}
+                        </div>
+                        {personItems.length > 0 && (
+                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                            {personItems.join(" • ")}
+                          </p>
+                        )}
+                        {!sh.is_paid &&
+                          sh.verification_status &&
+                          sh.verification_status !== "none" && (
+                            <p
+                              className={`mt-1 text-[10px] font-medium ${
+                                sh.verification_status === "ocr_matched"
+                                  ? "text-emerald-400"
+                                  : sh.verification_status === "ocr_mismatch"
+                                    ? "text-rose-400"
+                                    : "text-amber-400"
+                              }`}
+                            >
+                              {sh.verification_status === "ocr_matched"
+                                ? "Bukti transfer perlu dikonfirmasi — "
+                                : sh.verification_status === "ocr_mismatch"
+                                  ? "⚠ Nominal Tidak Sesuai — "
+                                  : sh.payment_method === "cash"
+                                    ? "Cash — "
+                                    : ""}
+                              {sh.verification_note || "Menunggu verifikasi"}
+                            </p>
+                          )}
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatRp(sh.amount_owed)}
                         </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setSettleTarget({ bill, share: sh })}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
-                        >
-                          Tandai Lunas
-                        </button>
-                      )}
+                        {sh.is_paid ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Lunas
+                          </span>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyShareMessage(bill, sh)}
+                              title={`Salin pesan tagihan untuk ${sh.display_name}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10px] font-medium text-foreground transition hover:bg-muted"
+                            >
+                              <Copy className="h-3 w-3" />
+                              {sh.verification_status === "ocr_mismatch"
+                                ? "Kirim Ulang Link"
+                                : "Salin Pesan"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSettleTarget({ bill, share: sh })}
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
+                            >
+                              Tandai Lunas
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
+              {/* Expandable Full Itemized Breakdown */}
+              {bill.split_type === "itemized" &&
+                bill.items &&
+                bill.items.length > 0 &&
+                expandedBillIds[bill.id] && (
+                  <div className="mt-3 space-y-1.5 rounded-lg border border-border bg-background/40 p-3 text-xs">
+                    <p className="text-[11px] font-semibold text-muted-foreground">
+                      Rincian Item Struk
+                    </p>
+                    {bill.items.map((it) => (
+                      <div
+                        key={it.id}
+                        className="flex items-start justify-between gap-2 border-b border-border/50 pb-1.5 last:border-b-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">
+                            {it.quantity}× {it.name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {formatRp(it.unit_price)}/item • Untuk{" "}
+                            {(it.assigned_names ?? []).join(", ")}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                          {formatRp(it.line_total)}
+                        </span>
+                      </div>
+                    ))}
+                    {(bill.tax_amount > 0 ||
+                      bill.service_amount > 0 ||
+                      bill.discount_amount > 0) && (
+                      <div className="space-y-0.5 border-t border-border pt-1.5 text-[11px] text-muted-foreground">
+                        {bill.tax_amount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Pajak (proporsional)</span>
+                            <span className="tabular-nums">{formatRp(bill.tax_amount)}</span>
+                          </div>
+                        )}
+                        {bill.service_amount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Service (proporsional)</span>
+                            <span className="tabular-nums">{formatRp(bill.service_amount)}</span>
+                          </div>
+                        )}
+                        {bill.discount_amount > 0 && (
+                          <div className="flex justify-between text-emerald-400">
+                            <span>Diskon (proporsional)</span>
+                            <span className="tabular-nums">-{formatRp(bill.discount_amount)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
               {/* Actions */}
-              <div className="mt-3 flex items-center justify-end gap-2 border-t border-border pt-3">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyWA(bill)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  Salin untuk WA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(bill)}
-                  aria-label="Hapus split bill"
-                  className="inline-flex items-center justify-center rounded-lg border border-border p-1.5 text-muted-foreground transition hover:border-rose-500/40 hover:text-rose-400"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
+                <div>
+                  {bill.split_type === "itemized" &&
+                    bill.items &&
+                    bill.items.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(bill.id)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/10"
+                      >
+                        {expandedBillIds[bill.id] ? (
+                          <>
+                            <ChevronUp className="h-3.5 w-3.5" />
+                            Sembunyikan Item
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="h-3.5 w-3.5" />
+                            Lihat {bill.items.length} Item
+                          </>
+                        )}
+                      </button>
+                    )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(bill)}
+                    aria-label="Hapus split bill"
+                    className="inline-flex items-center justify-center rounded-lg border border-border p-1.5 text-muted-foreground transition hover:border-rose-500/40 hover:text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}

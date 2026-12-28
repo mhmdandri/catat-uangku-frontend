@@ -11,6 +11,35 @@ export type SplitBillShare = {
   is_paid: boolean;
   paid_at?: string | null;
   receiver_transaction_id?: string | null;
+  payment_token?: string | null;
+  payment_token_expires_at?: string | null;
+  payment_token_used_at?: string | null;
+  payment_method?: "transfer" | "cash" | "";
+  verification_status?:
+    | "none"
+    | "pending_review"
+    | "ocr_matched"
+    | "ocr_mismatch"
+    | "verified";
+  verification_note?: string;
+};
+
+export type PublicSharePayment = {
+  bill_title: string;
+  bill_date: string;
+  bill_description: string;
+  paid_by_name: string;
+  participant_name: string;
+  amount_owed: number;
+  currency: string;
+  items: string[];
+  is_paid: boolean;
+  is_expired: boolean;
+  is_used: boolean;
+  expires_at?: string | null;
+  payment_method?: string;
+  verification_status?: string;
+  verification_note?: string;
 };
 
 export type SplitBillItem = {

@@ -8,12 +8,14 @@ import {
   BarChart3,
   CreditCard,
   Users,
+  ReceiptText,
   Sparkles,
 } from "lucide-react";
 const TABS = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/dashboard/transactions", label: "Transaksi", icon: ArrowUpDown },
   { href: "/dashboard/accounts", label: "Rekening", icon: CreditCard },
+  { href: "/dashboard/split-bills", label: "Split", icon: ReceiptText },
   { href: "/dashboard/reports", label: "Laporan", icon: BarChart3 },
   { href: "/dashboard/groups", label: "Grup", icon: Users },
   { href: "/dashboard/assistant", label: "Nata AI", icon: Sparkles },
@@ -26,7 +28,7 @@ export function BottomTabs() {
       className="lg:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 dark:bg-zinc-950/95 backdrop-blur pb-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))]"
       aria-label="Bottom Navigation"
     >
-      <div className="mx-auto grid max-w-md grid-cols-6">
+      <div className="mx-auto flex max-w-md items-center justify-between overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((tab) => {
           const isActive =
             pathname === tab.href ||
@@ -37,7 +39,7 @@ export function BottomTabs() {
               key={tab.href}
               href={tab.href}
               className={clsx(
-                "flex flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 text-[11px] transition",
+                "flex min-w-[54px] flex-1 flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 text-[10px] whitespace-nowrap transition",
                 isActive
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-gray-500 dark:text-zinc-400"
