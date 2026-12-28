@@ -27,7 +27,13 @@ if (apiUrl) {
   }
 }
 
+const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
+  ...(devOrigins.length > 0 ? { allowedDevOrigins: devOrigins } : {}),
   agentRules: false,
   experimental: {
     agentUpgrade: false,
