@@ -56,11 +56,15 @@ export default function DashboardPage() {
       setSummary(data);
       if (data) {
         const cm = data.current_month ?? EMPTY_CURRENT_MONTH;
+        const primarySummary =
+          data.accounts_summary?.find((s) => s.currency === "IDR") ??
+          data.accounts_summary?.[0];
         const snapshot = computeBuddyMood({
           totalIncome: cm.total_income,
           totalExpense: cm.total_expense,
           transactionCount: cm.transaction_count,
           accountCount: data.accounts?.length ?? 0,
+          totalBalance: primarySummary?.totalBalance ?? 0,
           topCategoryName: data.expense_by_category?.[0]?.name,
         });
         useBuddyStore.getState().setMoodSnapshot(snapshot);
