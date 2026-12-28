@@ -8,6 +8,7 @@ import {
   CreditCard,
   Bell,
   Users,
+  ReceiptText,
 } from "lucide-react";
 import clsx from "clsx";
 import { Skeleton } from "../../ui/skeleton";
@@ -56,6 +57,11 @@ export function Sidebar({
       href: "/dashboard/groups",
       label: "Grup",
       icon: Users,
+    },
+    {
+      href: "/dashboard/split-bills",
+      label: "Split Bill",
+      icon: ReceiptText,
     },
     {
       href: "/dashboard/notifications",

@@ -61,6 +61,10 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
       },
     ],
   },
+  "/dashboard/split-bills": {
+    title: "Split Bill",
+    description: "Bagi tagihan rata atau per item bareng teman",
+  },
   "/dashboard/transactions": {
     title: "Transaksi",
     description: "Kelola dan pantau semua transaksi keuanganmu",
