@@ -1,6 +1,9 @@
 export type TransactionDraftAction = {
   type: "create_transaction";
   tx_type: "income" | "expense";
+  scope?: "personal" | "group";
+  group_id?: string | null;
+  group_name?: string;
   title: string;
   amount: number;
   category_id: string | null;

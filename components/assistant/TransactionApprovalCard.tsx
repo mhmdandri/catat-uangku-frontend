@@ -57,30 +57,70 @@ export function TransactionApprovalCard({
   const isLocked = status !== "pending";
   const isIncome = draft.tx_type === "income";
 
+  const selectedAccount = useMemo(
+    () => accounts.find((a) => a.id === accountId) ?? null,
+    [accounts, accountId]
+  );
+  const effectiveGroupId =
+    selectedAccount?.scope === "group" && selectedAccount.group_id
+      ? selectedAccount.group_id
+      : !selectedAccount && draft.scope === "group" && draft.group_id
+        ? draft.group_id
+        : null;
+  const isGroup = Boolean(effectiveGroupId);
+
+  const personalAccounts = useMemo(
+    () => accounts.filter((a) => a.scope !== "group"),
+    [accounts]
+  );
+  const groupAccounts = useMemo(
+    () => accounts.filter((a) => a.scope === "group"),
+    [accounts]
+  );
+
   useEffect(() => {
     let cancelled = false;
-    async function loadOptions() {
+    async function loadAccounts() {
       if (!user?.data?.id) return;
       setLoadingOptions(true);
       try {
-        const [catRes, accRes] = await Promise.all([
-          get<{ data: Category[] }>("/categories"),
-          get<AccountListResponse>(`/accounts/user/${user.data.id}`),
-        ]);
+        const accRes = await get<AccountListResponse>(
+          `/accounts/user/${user.data.id}`
+        );
         if (cancelled) return;
-        setCategories(catRes.data ?? []);
         setAccounts((accRes.data ?? []).filter((a) => a.is_active !== false));
       } catch (err) {
-        console.error("[TransactionApprovalCard] Gagal memuat opsi:", err);
+        console.error("[TransactionApprovalCard] Gagal memuat rekening:", err);
       } finally {
         if (!cancelled) setLoadingOptions(false);
       }
     }
-    void loadOptions();
+    void loadAccounts();
     return () => {
       cancelled = true;
     };
   }, [user?.data?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCategories() {
+      if (!user?.data?.id) return;
+      try {
+        const catUrl = effectiveGroupId
+          ? `/categories?group_id=${encodeURIComponent(effectiveGroupId)}`
+          : "/categories";
+        const catRes = await get<{ data: Category[] }>(catUrl);
+        if (cancelled) return;
+        setCategories(catRes.data ?? []);
+      } catch (err) {
+        console.error("[TransactionApprovalCard] Gagal memuat kategori:", err);
+      }
+    }
+    void loadCategories();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.data?.id, effectiveGroupId]);
 
   const filteredCategories = useMemo(
     () =>
@@ -117,7 +157,8 @@ export function TransactionApprovalCard({
         title: taggedTitle,
         total_amount: parsedAmount,
         date,
-        scope: "personal",
+        scope: isGroup ? "group" : "personal",
+        ...(isGroup && effectiveGroupId ? { group_id: effectiveGroupId } : {}),
         description: description.trim(),
       });
 
@@ -152,15 +193,22 @@ export function TransactionApprovalCard({
   return (
     <div className="mt-2.5 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-            isIncome
-              ? "bg-emerald-500/15 text-emerald-500"
-              : "bg-rose-500/15 text-rose-500"
-          }`}
-        >
-          {isIncome ? "Draf Pemasukan" : "Draf Pengeluaran"}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              isIncome
+                ? "bg-emerald-500/15 text-emerald-500"
+                : "bg-rose-500/15 text-rose-500"
+            }`}
+          >
+            {isIncome ? "Draf Pemasukan" : "Draf Pengeluaran"}
+          </span>
+          {isGroup && (
+            <span className="inline-flex items-center rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-400">
+              Grup{effectiveGroupId === draft.group_id && draft.group_name ? ` · ${draft.group_name}` : ""}
+            </span>
+          )}
+        </div>
 
         {status === "saved" && (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-500">
@@ -243,11 +291,24 @@ export function TransactionApprovalCard({
               <option value="">
                 {loadingOptions ? "Memuat rekening..." : "Pilih rekening"}
               </option>
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.name} ({acc.currency})
-                </option>
-              ))}
+              {personalAccounts.length > 0 && (
+                <optgroup label="Rekening Pribadi">
+                  {personalAccounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name} ({acc.currency})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {groupAccounts.length > 0 && (
+                <optgroup label="Rekening Grup">
+                  {groupAccounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name} ({acc.currency}) · Grup
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
         </div>

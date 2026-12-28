@@ -216,7 +216,7 @@ export function TransferApprovalCard({
               </option>
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name} ({acc.currency})
+                  {acc.name} ({acc.currency}){acc.scope === "group" ? " · Grup" : ""}
                 </option>
               ))}
             </select>
@@ -242,7 +242,7 @@ export function TransferApprovalCard({
               </option>
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name} ({acc.currency})
+                  {acc.name} ({acc.currency}){acc.scope === "group" ? " · Grup" : ""}
                 </option>
               ))}
             </select>
