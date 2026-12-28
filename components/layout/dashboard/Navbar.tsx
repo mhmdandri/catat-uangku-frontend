@@ -66,6 +66,10 @@ const PAGE_CONFIG: Record<string, PageConfig> = {
     title: "Nata AI",
     description: "Tanya arus kas atau buat draf transaksi bareng Nata",
   },
+  "/dashboard/split-bills": {
+    title: "Split Bill",
+    description: "Bagi tagihan rata atau per item bareng teman",
+  },
   "/dashboard/transactions": {
     title: "Transaksi",
     description: "Kelola dan pantau semua transaksi keuanganmu",
