@@ -41,13 +41,18 @@ export async function POST(req: NextRequest) {
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    return NextResponse.json(
+    const errOut = NextResponse.json(
       {
         error: data?.error ?? "login gagal",
         ...(typeof data?.code === "string" ? { code: data.code } : {}),
       },
       { status: res.status }
     );
+    const retryAfter = res.headers.get("retry-after");
+    if (retryAfter) {
+      errOut.headers.set("Retry-After", retryAfter);
+    }
+    return errOut;
   }
 
   const out = NextResponse.json({ ok: true });

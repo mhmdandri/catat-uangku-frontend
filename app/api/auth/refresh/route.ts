@@ -4,9 +4,11 @@ import {
   ACCESS_MAX_AGE,
   BACKEND_BASE,
   clearCookieOptions,
+  extractRefreshTokenCookie,
   tokenCookieOptions,
 } from "@/app/api/_lib/cookies";
 import { validateCsrfOrigin } from "@/app/api/_lib/csrf";
+import { extractClientIp } from "@/app/api/_lib/client-ip";
 
 export async function POST(req: NextRequest) {
   const csrfError = validateCsrfOrigin(req);
@@ -27,12 +29,19 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
   }
+
+  const clientIp = extractClientIp(req);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Cookie: `refresh_token=${rtRaw}`,
+  };
+  if (clientIp) {
+    headers["X-Forwarded-For"] = clientIp;
+  }
+
   const res = await fetch(`${BACKEND_BASE}/auth/refresh`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Cookie: `refresh_token=${rtRaw}`,
-    },
+    headers,
     cache: "no-store",
   });
   const data = await res.json().catch(() => ({}));
@@ -41,8 +50,10 @@ export async function POST(req: NextRequest) {
       { error: data?.error ?? "refresh gagal" },
       { status: res.status }
     );
-    out.cookies.set("access_token", "", clearCookieOptions());
-    out.cookies.set("refresh_token", "", clearCookieOptions());
+    if (res.status === 401) {
+      out.cookies.set("access_token", "", clearCookieOptions());
+      out.cookies.set("refresh_token", "", clearCookieOptions());
+    }
     return out;
   }
 
@@ -52,5 +63,15 @@ export async function POST(req: NextRequest) {
     data.access_token,
     tokenCookieOptions(ACCESS_MAX_AGE)
   );
+
+  // [M02] Simpan refresh_token baru hasil rotasi dari backend
+  const rotatedRefresh = extractRefreshTokenCookie(res.headers);
+  if (rotatedRefresh) {
+    out.cookies.set(
+      "refresh_token",
+      rotatedRefresh.value,
+      tokenCookieOptions(rotatedRefresh.maxAge)
+    );
+  }
   return out;
 }
