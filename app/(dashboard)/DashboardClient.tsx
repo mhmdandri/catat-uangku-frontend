@@ -10,6 +10,7 @@ import { FloatingButton } from "@/components/layout/dashboard/mobile/FloatingBut
 import { AuthMeResponse } from "@/lib/types/auth";
 import { useNotificationPolling } from "@/hooks/useNotificationPolling";
 import { useNotificationStore } from "@/store/useNotificationStore";
+import { useBuddyStore } from "@/store/useBuddyStore";
 
 export function DashboardClient({ children }: { children: ReactNode }) {
   const { startLoading, stopLoading } = useLoadingStore();
@@ -42,7 +43,12 @@ export function DashboardClient({ children }: { children: ReactNode }) {
       setIsUserLoading(true);
       try {
         const response = await get<AuthMeResponse>("/auth/me");
-        if (!cancelled && response?.data?.id) setUser(response);
+        if (!cancelled && response?.data?.id) {
+          setUser(response);
+          useBuddyStore
+            .getState()
+            .hydrateFromRaw(response.userProfile?.buddyConfig);
+        }
       } catch (err) {
         console.error("Gagal memuat user saat init dashboard:", err);
         if (!cancelled) redirectToLogin(true);

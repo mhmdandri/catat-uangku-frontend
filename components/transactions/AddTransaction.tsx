@@ -11,6 +11,7 @@ import {
 } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { useDeviceStore } from "@/store/useDeviceStore";
+import { useBuddyStore } from "@/store/useBuddyStore";
 import { useModalStore } from "@/store/useModalStore";
 import { Label } from "../ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
@@ -404,6 +405,34 @@ const AddTransaction = ({
     setIsSubmitting(true);
     try {
       await post<TransactionPayload>("/transactions", payload);
+      const isIncome = transactionType === "income";
+      const amountValue = Math.round(Number(formData.amount || 0));
+      const shortAmount =
+        amountValue >= 1_000_000
+          ? `${(amountValue / 1_000_000).toFixed(1).replace(/\.0$/, "")}jt`
+          : amountValue >= 1_000
+            ? `${Math.round(amountValue / 1_000)}rb`
+            : `${amountValue}`;
+      const incomeLines = [
+        `Yeay! Pemasukan +Rp${shortAmount} tercatat. Arus kas makin sehat!`,
+        `Mantap! +Rp${shortAmount} masuk dompet. Jangan lupa sisihkan sedikit ya!`,
+        `Keren! Pemasukan +Rp${shortAmount} berhasil disimpan.`,
+      ];
+      const expenseLines = [
+        `Pengeluaran -Rp${shortAmount} tercatat. Tetap pantau anggaranmu ya!`,
+        `Oke, -Rp${shortAmount} sudah dicatat. Pastikan masih sesuai rencana!`,
+        `Catatan masuk: -Rp${shortAmount}. Tetap bijak atur pengeluaran ya!`,
+      ];
+      const pickLine = (lines: string[]) =>
+        lines[Math.floor(Math.random() * lines.length)];
+      useBuddyStore.getState().triggerReaction({
+        type: isIncome ? "income" : "expense",
+        tag: isIncome ? "Pemasukan Masuk" : "Pengeluaran Tercatat",
+        message: isIncome ? pickLine(incomeLines) : pickLine(expenseLines),
+        burstType: isIncome ? "income" : "expense",
+        burstLabel: `${isIncome ? "+" : "-"}Rp${shortAmount}`,
+        durationMs: 2600,
+      });
       toastSuccess("Berhasil membuat transaksi");
       resetForm();
       onClose();

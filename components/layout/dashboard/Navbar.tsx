@@ -21,6 +21,7 @@ import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
 import { useNotificationStore } from "@/store/useNotificationStore";
 import { ProfileDropdown } from "@/components/profile/ProfileDropdown";
 import { NotificationBellPopover } from "@/components/notifications/NotificationBellPopover";
+import { NataHeaderBuddy } from "@/components/buddy/NataHeaderBuddy";
 import { AuthMeResponse } from "@/lib/types/auth";
 import { toastInfo } from "@/lib/toast";
 
@@ -302,9 +303,12 @@ export function Navbar({
     }
   };
 
+  const showNataBuddy =
+    pathname === "/dashboard" || pathname === "/dashboard/transactions";
+
   return (
     <>
-      <header className="border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
+      <header className="relative z-40 shrink-0 border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0 flex-1">
             {isGroupHeaderLoading ? (
@@ -342,6 +346,11 @@ export function Navbar({
               </p>
             ) : null}
           </div>
+          {showNataBuddy && !isLoading && userData && (
+            <div className="flex shrink-0 items-center justify-center px-1 sm:px-2 lg:absolute lg:left-1/2 lg:-translate-x-1/2">
+              <NataHeaderBuddy />
+            </div>
+          )}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {config.actions && config.actions.length > 0 && (
               <div

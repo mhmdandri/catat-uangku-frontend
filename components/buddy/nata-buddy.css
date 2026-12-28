@@ -1,0 +1,291 @@
+/* Nata Buddy — Soft Clay Pseudo-3D Animations */
+
+@keyframes nata-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes nata-bounce {
+  0%, 100% { transform: translateY(0px) scale(1, 1); }
+  35% { transform: translateY(-9px) scale(0.97, 1.03); }
+  65% { transform: translateY(1px) scale(1.03, 0.97); }
+}
+
+@keyframes nata-sway {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2px) rotate(-2deg); }
+  75% { transform: translateY(-2px) rotate(2deg); }
+}
+
+@keyframes nata-wobble {
+  0%, 100% { transform: translateX(0px) rotate(0deg); }
+  25% { transform: translateX(-2px) rotate(-1.5deg); }
+  75% { transform: translateX(2px) rotate(1.5deg); }
+}
+
+@keyframes nata-shake {
+  0%, 82%, 100% { transform: translateX(0px) rotate(0deg); }
+  86% { transform: translateX(-3px) rotate(-2.5deg); }
+  90% { transform: translateX(3px) rotate(2.5deg); }
+  94% { transform: translateX(-2px) rotate(-1.5deg); }
+  98% { transform: translateX(2px) rotate(1.5deg); }
+}
+
+@keyframes nata-sleepy-breathe {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  50% { transform: scale(1.025, 0.965) translateY(2px); }
+}
+
+@keyframes nata-blink {
+  0%, 46%, 50%, 96%, 100% { transform: scaleY(1); }
+  48%, 98% { transform: scaleY(0.1); }
+}
+
+@keyframes nata-double-blink {
+  0%, 18%, 42%, 100% { transform: scaleY(1); }
+  25%, 52% { transform: scaleY(0.1); }
+  33%, 62% { transform: scaleY(1); }
+}
+
+@keyframes nata-sparkle {
+  0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.5; }
+  50% { transform: scale(1.18) rotate(18deg); opacity: 1; }
+}
+
+@keyframes nata-sweat {
+  0% { transform: translateY(-3px); opacity: 0; }
+  25% { opacity: 1; }
+  85% { opacity: 0.95; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+
+@keyframes nata-dot-bob {
+  0%, 100% { transform: translateY(0px); opacity: 0.6; }
+  50% { transform: translateY(-5px); opacity: 1; }
+}
+
+@keyframes nata-zzz-float {
+  0% { transform: translate(0, 6px) scale(0.7); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translate(12px, -22px) scale(1.1); opacity: 0; }
+}
+
+@keyframes nata-expr-fade {
+  from { opacity: 0.2; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes nata-micro-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(3px) scale(1.04, 0.95); }
+  58% { transform: translateY(-10px) scale(0.96, 1.05); }
+  82% { transform: translateY(1px) scale(1.02, 0.98); }
+}
+
+@keyframes nata-micro-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  28% { transform: rotate(-6deg); }
+  68% { transform: rotate(5deg); }
+}
+
+@keyframes nata-micro-peek {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px) rotate(-2deg); }
+  68% { transform: translateX(5px) rotate(2deg); }
+}
+
+@keyframes nata-micro-dance {
+  0%, 100% { transform: translateX(0) rotate(0deg) translateY(0); }
+  20% { transform: translateX(-5px) rotate(-5deg) translateY(-3px); }
+  40% { transform: translateX(5px) rotate(5deg) translateY(0); }
+  60% { transform: translateX(-5px) rotate(-5deg) translateY(-3px); }
+  80% { transform: translateX(5px) rotate(5deg) translateY(0); }
+}
+
+@keyframes nata-micro-squish {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  28% { transform: scale(1.09, 0.89) translateY(6px); }
+  56% { transform: scale(0.95, 1.06) translateY(-5px); }
+  80% { transform: scale(1.03, 0.97) translateY(2px); }
+}
+
+@keyframes nata-micro-yawn {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  35%, 65% { transform: scale(1.02, 1.04) translateY(-3px); }
+}
+
+@keyframes nata-micro-sigh {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  32% { transform: scale(1.03, 1.03) translateY(-3px); }
+  72% { transform: scale(1.04, 0.95) translateY(4px); }
+}
+
+@keyframes nata-puff {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translate(18px, -10px) scale(1.15); opacity: 0; }
+}
+
+@keyframes nata-note {
+  0% { transform: translate(0, 4px) rotate(-8deg) scale(0.7); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(10px, -24px) rotate(14deg) scale(1.05); opacity: 0; }
+}
+
+@keyframes nata-rx-income-jump {
+  0% { transform: translateY(0) scale(1, 1); }
+  22% { transform: translateY(4px) scale(1.06, 0.92); }
+  48% { transform: translateY(-16px) scale(0.94, 1.08); }
+  72% { transform: translateY(2px) scale(1.04, 0.96); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes nata-rx-expense-recoil {
+  0%, 100% { transform: translateX(0) translateY(0) rotate(0deg); }
+  20% { transform: translateX(-5px) translateY(3px) rotate(-4deg); }
+  45% { transform: translateX(5px) translateY(2px) rotate(4deg); }
+  70% { transform: translateX(-3px) translateY(1px) rotate(-2deg); }
+}
+
+@keyframes nata-rx-angry-shake {
+  0%, 100% { transform: translateX(0) rotate(0deg) scale(1.02, 0.98); }
+  20% { transform: translateX(-4px) rotate(-3deg) scale(1.04, 0.96); }
+  40% { transform: translateX(4px) rotate(3deg) scale(1.04, 0.96); }
+  60% { transform: translateX(-3px) rotate(-2deg) scale(1.03, 0.97); }
+  80% { transform: translateX(3px) rotate(2deg) scale(1.03, 0.97); }
+}
+
+@keyframes nata-arm-wave-r {
+  0%, 100% { transform: rotate(-18deg); }
+  25% { transform: rotate(-68deg); }
+  50% { transform: rotate(-44deg); }
+  75% { transform: rotate(-72deg); }
+}
+@keyframes nata-arm-cheer-l {
+  0%, 100% { transform: rotate(18deg) translateY(0); }
+  25%, 70% { transform: rotate(128deg) translateY(-4px); }
+}
+@keyframes nata-arm-cheer-r {
+  0%, 100% { transform: rotate(-18deg) translateY(0); }
+  25%, 70% { transform: rotate(-128deg) translateY(-4px); }
+}
+@keyframes nata-arm-tremble-l {
+  0%, 100% { transform: rotate(18deg) translateX(0); }
+  25% { transform: rotate(26deg) translateX(-1.5px); }
+  75% { transform: rotate(10deg) translateX(1.5px); }
+}
+@keyframes nata-arm-tremble-r {
+  0%, 100% { transform: rotate(-18deg) translateX(0); }
+  25% { transform: rotate(-26deg) translateX(1.5px); }
+  75% { transform: rotate(-10deg) translateX(-1.5px); }
+}
+
+@keyframes nata-sprout-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes nata-tail-bob-l {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-5deg) translateY(2px); }
+}
+@keyframes nata-tail-bob-r {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(5deg) translateY(2px); }
+}
+@keyframes nata-pom-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes nata-burst-float {
+  0% { transform: translate(0, 12px) scale(0.4); opacity: 0; }
+  20% { opacity: 1; transform: translate(0, -8px) scale(1.08); }
+  100% { opacity: 0; transform: translate(0, -44px) scale(0.85); }
+}
+
+@keyframes nata-confetti-fall {
+  0% { transform: translate(0, 0) rotate(0deg) scale(0.4); opacity: 0; }
+  18% { opacity: 1; transform: translate(var(--nata-cx, 0px), var(--nata-cy, -34px)) rotate(120deg) scale(1); }
+  100% { opacity: 0; transform: translate(calc(var(--nata-cx, 0px) * 1.35), 44px) rotate(420deg) scale(0.75); }
+}
+
+@keyframes nata-ring-income {
+  0% { transform: scale(1); }
+  28% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes nata-ring-expense {
+  0%, 100% { transform: translateX(0) scale(1); }
+  18% { transform: translateX(-5px) scale(0.98); }
+  38% { transform: translateX(5px) scale(1.02); }
+  58% { transform: translateX(-3px) scale(0.99); }
+  78% { transform: translateX(2px) scale(1); }
+}
+
+.nata-px { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease; }
+.nata-expr-enter { transform-box: fill-box; transform-origin: center; animation: nata-expr-fade 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.nata-anim-float { transform-origin: 100px 145px; animation: nata-float 3.4s ease-in-out infinite; }
+.nata-anim-happy { transform-origin: 100px 145px; animation: nata-bounce 1.8s ease-in-out infinite; }
+.nata-anim-balanced { transform-origin: 100px 145px; animation: nata-sway 4.2s ease-in-out infinite; }
+.nata-anim-worried { transform-origin: 100px 145px; animation: nata-wobble 2.8s ease-in-out infinite; }
+.nata-anim-alert { transform-origin: 100px 145px; animation: nata-shake 2.4s ease-in-out infinite; }
+.nata-anim-gentle-tilt { transform-origin: 100px 150px; animation: nata-sway 4.8s ease-in-out infinite; }
+.nata-anim-gentle-sigh { transform-origin: 100px 160px; animation: nata-sleepy-breathe 4.4s ease-in-out infinite; }
+.nata-anim-sleepy { transform-origin: 100px 160px; animation: nata-sleepy-breathe 3.6s ease-in-out infinite; }
+
+.nata-micro-hop { transform-origin: 100px 145px; animation: nata-micro-hop 0.95s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-tilt { transform-origin: 100px 145px; animation: nata-micro-tilt 1.55s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-peek { transform-origin: 100px 145px; animation: nata-micro-peek 1.7s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-dance { transform-origin: 100px 155px; animation: nata-micro-dance 1.4s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-squish { transform-origin: 100px 175px; animation: nata-micro-squish 1.15s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-yawn { transform-origin: 100px 155px; animation: nata-micro-yawn 1.55s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-sigh { transform-origin: 100px 160px; animation: nata-micro-sigh 1.5s cubic-bezier(0.37, 0, 0.63, 1) both; }
+.nata-micro-blink .nata-eye-blink { animation: nata-double-blink 0.78s cubic-bezier(0.37, 0, 0.63, 1) both; }
+
+.nata-rx-income { transform-origin: 100px 145px; animation: nata-rx-income-jump 0.85s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nata-rx-expense { transform-origin: 100px 145px; animation: nata-rx-expense-recoil 0.7s ease-in-out; }
+.nata-rx-angry { transform-origin: 100px 145px; animation: nata-rx-angry-shake 0.45s ease-in-out infinite; }
+
+.nata-ring-income { animation: nata-ring-income 0.85s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nata-ring-expense { animation: nata-ring-expense 0.7s ease-in-out; }
+.nata-ring-angry { animation: nata-ring-expense 0.55s ease-in-out infinite; }
+
+.nata-eye-blink { transform-box: fill-box; transform-origin: center; animation: nata-blink 4.4s infinite; }
+.nata-sparkle-1 { transform-box: fill-box; transform-origin: center; animation: nata-sparkle 1.9s ease-in-out infinite; }
+.nata-sparkle-2 { transform-box: fill-box; transform-origin: center; animation: nata-sparkle 1.9s ease-in-out 0.65s infinite; }
+.nata-sweat { animation: nata-sweat 1.8s ease-in infinite; }
+.nata-dot-1 { animation: nata-dot-bob 1.6s ease-in-out infinite; }
+.nata-dot-2 { animation: nata-dot-bob 1.6s ease-in-out 0.25s infinite; }
+.nata-zzz-1 { animation: nata-zzz-float 2.6s ease-out infinite; }
+.nata-zzz-2 { animation: nata-zzz-float 2.6s ease-out 0.9s infinite; }
+.nata-zzz-3 { animation: nata-zzz-float 2.6s ease-out 1.8s infinite; }
+.nata-puff { animation: nata-puff 1.2s ease-out forwards; }
+.nata-note { animation: nata-note 1.3s ease-out forwards; }
+
+.nata-arm-l { transform-origin: 48px 136px; transform: rotate(18deg); }
+.nata-arm-r { transform-origin: 152px 136px; transform: rotate(-18deg); }
+.nata-arm-l.is-cheer { animation: nata-arm-cheer-l 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nata-arm-r.is-cheer { animation: nata-arm-cheer-r 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nata-arm-r.is-wave { animation: nata-arm-wave-r 1.2s ease-in-out infinite; }
+.nata-arm-l.is-tremble { animation: nata-arm-tremble-l 0.35s ease-in-out infinite; }
+.nata-arm-r.is-tremble { animation: nata-arm-tremble-r 0.35s ease-in-out infinite; }
+
+.nata-sec-sprout { transform-origin: 100px 50px; animation: nata-sprout-sway 2.8s ease-in-out infinite; }
+.nata-sec-tail-l { transform-origin: 56px 79px; animation: nata-tail-bob-l 2.2s ease-in-out infinite; }
+.nata-sec-tail-r { transform-origin: 144px 79px; animation: nata-tail-bob-r 2.2s ease-in-out 0.15s infinite; }
+.nata-sec-ponytail { transform-origin: 130px 67px; animation: nata-tail-bob-r 2.4s ease-in-out infinite; }
+.nata-sec-pom { animation: nata-pom-bob 1.8s ease-in-out infinite; }
+
+.nata-burst-pill { animation: nata-burst-float 1.3s ease-out forwards; }
+.nata-confetti { animation: nata-confetti-fall 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nata-anim-float, .nata-anim-happy, .nata-anim-balanced, .nata-anim-worried,
+  .nata-anim-alert, .nata-anim-gentle-tilt, .nata-anim-gentle-sigh, .nata-anim-sleepy, .nata-micro-hop, .nata-micro-tilt,
+  .nata-micro-peek, .nata-micro-dance, .nata-micro-squish, .nata-micro-yawn,
+  .nata-micro-sigh, .nata-sec-sprout, .nata-sec-tail-l, .nata-sec-tail-r,
+  .nata-sec-ponytail, .nata-sec-pom {
+    animation: none !important;
+  }
+}

@@ -13,6 +13,8 @@ import { CashflowSummaryCard } from "@/components/dashboard/CashflowSummaryCard"
 import AddTransaction from "@/components/transactions/AddTransaction";
 import TransferForm from "@/components/transactions/TransferForm";
 import { useModalStore } from "@/store/useModalStore";
+import { useBuddyStore } from "@/store/useBuddyStore";
+import { computeBuddyMood } from "@/lib/types/buddy";
 import { useUser } from "@/components/providers/UserProvider";
 import { get } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
@@ -50,7 +52,19 @@ export default function DashboardPage() {
       const res = await get<DashboardSummaryResponse>(
         "/dashboard/summary?months=6"
       );
-      setSummary(res.data ?? null);
+      const data = res.data ?? null;
+      setSummary(data);
+      if (data) {
+        const cm = data.current_month ?? EMPTY_CURRENT_MONTH;
+        const snapshot = computeBuddyMood({
+          totalIncome: cm.total_income,
+          totalExpense: cm.total_expense,
+          transactionCount: cm.transaction_count,
+          accountCount: data.accounts?.length ?? 0,
+          topCategoryName: data.expense_by_category?.[0]?.name,
+        });
+        useBuddyStore.getState().setMoodSnapshot(snapshot);
+      }
     } catch {
       setFetchError("Gagal memuat ringkasan dashboard");
     } finally {

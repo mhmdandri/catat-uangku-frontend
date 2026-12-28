@@ -6,6 +6,7 @@ import ProfileTabs from "@/components/profile/ProfileTabs";
 import ProfileInfoTab from "@/components/profile/ProfileInfoTab";
 import ProfileSecurityTab from "@/components/profile/ProfileSecurityTab";
 import ProfilePreferencesTab from "@/components/profile/ProfilePreferencesTab";
+import ProfileBuddyTab from "@/components/profile/ProfileBuddyTab";
 import ChangePasswordModal from "@/components/profile/ChangePasswordModal";
 import { useUser } from "../providers/UserProvider";
 import { api, del, put } from "@/lib/axios";
@@ -21,7 +22,7 @@ import {
 } from "@/store/usePreferencesStore";
 import { useToggleStore } from "@/store/useToggleStore";
 
-export type ActiveTab = "profile" | "security" | "preferences";
+export type ActiveTab = "profile" | "security" | "preferences" | "buddy";
 const ProfilePage = () => {
   const { user, setUser, isLoading: isUserLoading } = useUser();
   const searchParams = useSearchParams();
@@ -67,6 +68,7 @@ const ProfilePage = () => {
     bio: profile?.bio ?? "",
     avatarUrl: profile?.avatar_url ?? "",
     periodStartDay: profile?.period_start_day ?? fallbackPeriodStartDay ?? 1,
+    buddyConfig: profile?.buddy_config ?? "",
   });
   useEffect(() => {
     if (!user) {
@@ -296,6 +298,8 @@ const ProfilePage = () => {
     if (searchParams.get("edit") === "true") {
       setActiveTab("profile");
       setIsEditingProfile(true);
+    } else if (searchParams.get("tab") === "buddy") {
+      setActiveTab("buddy");
     }
   }, [searchParams]);
 
@@ -347,6 +351,8 @@ const ProfilePage = () => {
               onPreferenceChange={handlePreferenceChange}
             />
           )}
+
+          {activeTab === "buddy" && <ProfileBuddyTab />}
 
           <ChangePasswordModal
             open={showChangePassword}
