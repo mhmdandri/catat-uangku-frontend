@@ -20,8 +20,8 @@ services:
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-      - /app/.next/cache:rw,noexec,nosuid,size=128m
+      - /tmp:rw,noexec,nosuid,mode=1777,size=64m
+      - /app/.next/cache:rw,noexec,nosuid,uid=1000,gid=1000,mode=0755,size=128m
     mem_limit: ${FRONTEND_MEM_LIMIT:-768m}
     cpus: ${FRONTEND_CPU_LIMIT:-1.0}
     pids_limit: ${FRONTEND_PIDS_LIMIT:-128}
