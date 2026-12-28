@@ -17,6 +17,7 @@ type Props = {
   mood: BuddyMoodId;
   reaction?: BuddyReactionId;
   idleMicro?: BuddyIdleMicroId;
+  aiState?: "thinking" | "searching" | "typing" | null;
   parallax?: { x: number; y: number };
   className?: string;
   tight?: boolean;
@@ -30,6 +31,7 @@ export function NataBuddyAvatar({
   mood,
   reaction = null,
   idleMicro = null,
+  aiState = null,
   parallax = { x: 0, y: 0 },
   className = "h-full w-full block",
   tight = false,
@@ -77,7 +79,13 @@ export function NataBuddyAvatar({
                 : mood;
 
   const bodyAnimClass =
-    reaction === "income" || reaction === "tickle"
+    aiState === "thinking"
+      ? "nata-ai-thinking"
+      : aiState === "searching"
+        ? "nata-ai-searching"
+        : aiState === "typing"
+          ? "nata-ai-typing"
+          : reaction === "income" || reaction === "tickle"
       ? "nata-rx-income"
       : reaction === "transfer"
         ? "nata-micro-hop"
