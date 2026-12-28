@@ -315,10 +315,17 @@ export function computeBuddyMood(params: {
   totalExpense: number;
   transactionCount: number;
   accountCount?: number;
+  totalBalance?: number;
   topCategoryName?: string;
 }): { mood: BuddyMoodId; message: string; tag: string } {
-  const { totalIncome, totalExpense, transactionCount, accountCount, topCategoryName } =
-    params;
+  const {
+    totalIncome,
+    totalExpense,
+    transactionCount,
+    accountCount,
+    totalBalance = 0,
+    topCategoryName,
+  } = params;
 
   if (accountCount === 0 && transactionCount === 0) {
     return {
@@ -336,17 +343,36 @@ export function computeBuddyMood(params: {
     };
   }
 
-  if (totalIncome <= 0 && totalExpense > 0) {
-    const catNote = topCategoryName ? ` Terbesar: ${topCategoryName}.` : "";
+  const catNote = topCategoryName
+    ? ` Pengeluaran paling besar di ${topCategoryName}.`
+    : "";
+
+  const ratio =
+    totalIncome > 0 ? Math.round((totalExpense / totalIncome) * 100) : Infinity;
+
+  // When income is missing or tiny compared to expense (e.g. start of period before salary),
+  // factor in account balance so Nata doesn't falsely panic with extreme percentages like 7543%.
+  if (totalIncome <= 0 || ratio > 200) {
+    if (totalBalance >= totalExpense * 2 && totalBalance > 0) {
+      return {
+        mood: "balanced",
+        tag: BUDDY_MOOD_META.balanced.tag,
+        message: `Pemasukan periode ini belum banyak tercatat, tapi saldo rekeningmu masih aman kok.${catNote}`,
+      };
+    }
+    if (totalBalance > totalExpense) {
+      return {
+        mood: "worried",
+        tag: BUDDY_MOOD_META.worried.tag,
+        message: `Pemasukan periode ini masih kecil dibanding pengeluaran, tapi saldo masih cukup.${catNote} Yuk tetap dijaga ya!`,
+      };
+    }
     return {
       mood: "alert",
       tag: BUDDY_MOOD_META.alert.tag,
-      message: `Ada pengeluaran yang tercatat bulan ini.${catNote} Yuk kita pantau bareng!`,
+      message: `Pengeluaran melebihi pemasukan dan saldo mulai menipis.${catNote} Tenang, kita evaluasi bareng ya!`,
     };
   }
-
-  const ratio = Math.round((totalExpense / totalIncome) * 100);
-  const catNote = topCategoryName ? ` Terbesar: ${topCategoryName}.` : "";
 
   if (ratio < 50) {
     return {

@@ -61,6 +61,7 @@ export default function DashboardPage() {
           totalExpense: cm.total_expense,
           transactionCount: cm.transaction_count,
           accountCount: data.accounts?.length ?? 0,
+          totalBalance: data.accounts_summary?.[0]?.totalBalance ?? 0,
           topCategoryName: data.expense_by_category?.[0]?.name,
         });
         useBuddyStore.getState().setMoodSnapshot(snapshot);

@@ -70,6 +70,7 @@ export function NataHeaderBuddy() {
             totalExpense: cm?.total_expense ?? 0,
             transactionCount: cm?.transaction_count ?? 0,
             accountCount: res.data.accounts?.length ?? 0,
+            totalBalance: res.data.accounts_summary?.[0]?.totalBalance ?? 0,
             topCategoryName: res.data.expense_by_category?.[0]?.name,
           })
         );
