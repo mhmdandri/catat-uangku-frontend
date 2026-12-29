@@ -29,7 +29,7 @@ export function NataFloatingWidget() {
     pathname === "/dashboard" ||
     pathname?.startsWith("/dashboard/transactions") ||
     pathname?.startsWith("/dashboard/accounts") ||
-    pathname === "/dashboard/groups";
+    pathname?.startsWith("/dashboard/groups");
 
   const mobileBottomClass = hasMobileFab
     ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
