@@ -28,7 +28,7 @@ async function preprocessReceiptImage(file: File): Promise<Blob> {
       el.src = imageUrl;
     });
 
-    const maxDim = 1400;
+    const maxDim = 2000;
     const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -45,14 +45,12 @@ async function preprocessReceiptImage(file: File): Promise<Blob> {
     const imgData = ctx.getImageData(0, 0, width, height);
     const d = imgData.data;
 
-    // Subtle grayscale + contrast boost for faded thermal receipts
-    const contrast = 1.25;
+    // Gentle grayscale conversion without aggressive contrast clipping
     for (let i = 0; i < d.length; i += 4) {
       const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const boosted = Math.max(0, Math.min(255, (gray - 128) * contrast + 128));
-      d[i] = boosted;
-      d[i + 1] = boosted;
-      d[i + 2] = boosted;
+      d[i] = gray;
+      d[i + 1] = gray;
+      d[i + 2] = gray;
     }
     ctx.putImageData(imgData, 0, 0);
 
@@ -112,6 +110,9 @@ async function getSharedWorker(): Promise<TesseractWorker> {
         activeMaxProgress = Math.min(99, Math.max(activeMaxProgress, mapped));
         activeProgressCallback({ status: label, progress: activeMaxProgress });
       },
+    });
+    await worker.setParameters({
+      preserve_interword_spaces: "1",
     });
     cachedWorker = worker;
     return worker;
@@ -185,7 +186,7 @@ export async function extractReceiptText(
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
       .join("\n")
-      .slice(0, 1200);
+      .slice(0, 2500);
 
     if (!cleaned) {
       throw new Error(
