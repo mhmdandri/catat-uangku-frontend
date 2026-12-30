@@ -7,17 +7,20 @@ import { NataBuddyAvatar } from "@/components/buddy/NataBuddyAvatar";
 import { NataAssistantChat } from "@/components/assistant/NataAssistantChat";
 import { useBuddyStore } from "@/store/useBuddyStore";
 import { useAssistantStore } from "@/store/useAssistantStore";
+import { mapAssistantEmotionToAvatar } from "@/lib/assistantEmotion";
 
 export function NataFloatingWidget() {
   const pathname = usePathname();
   const isOpen = useAssistantStore((s) => s.isWidgetOpen);
   const isFabMenuOpen = useAssistantStore((s) => s.isFabMenuOpen);
   const aiState = useAssistantStore((s) => s.aiState);
+  const lastEmotion = useAssistantStore((s) => s.lastEmotion);
   const toggleWidget = useAssistantStore((s) => s.toggleWidget);
   const setWidgetOpen = useAssistantStore((s) => s.setWidgetOpen);
 
   const buddyConfig = useBuddyStore((s) => s.config);
   const buddyMood = useBuddyStore((s) => s.mood);
+  const fabVisual = mapAssistantEmotionToAvatar(lastEmotion, buddyMood);
 
   // Hide floating widget on the dedicated /dashboard/assistant page
   if (pathname?.startsWith("/dashboard/assistant")) {
@@ -84,8 +87,10 @@ export function NataFloatingWidget() {
         >
           <NataBuddyAvatar
             config={buddyConfig}
-            mood={buddyMood}
+            mood={fabVisual.mood}
             aiState={aiState}
+            reaction={fabVisual.reaction}
+            idleMicro={fabVisual.idleMicro}
             tight
           />
         </button>

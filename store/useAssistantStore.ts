@@ -6,6 +6,7 @@ import type {
   AssistantChatApiResponse,
   AssistantMessage,
   AssistantSuggestionsResponse,
+  BuddyAIEmotion,
   BuddyAIState,
   QuickLink,
 } from "@/lib/types/assistant";
@@ -16,6 +17,7 @@ interface AssistantStoreState {
   messages: AssistantMessage[];
   isLoading: boolean;
   aiState: BuddyAIState;
+  lastEmotion: BuddyAIEmotion | null;
   starterPrompts: string[] | null;
   setWidgetOpen: (open: boolean) => void;
   setFabMenuOpen: (open: boolean) => void;
@@ -102,6 +104,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
   messages: [WELCOME_MESSAGE],
   isLoading: false,
   aiState: null,
+  lastEmotion: null,
   starterPrompts: null,
 
   setWidgetOpen: (open) => set({ isWidgetOpen: open }),
@@ -161,6 +164,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
       messages: [{ ...WELCOME_MESSAGE, id: makeId("nata-welcome"), createdAt: Date.now() }],
       isLoading: false,
       aiState: null,
+      lastEmotion: null,
     });
   },
 
@@ -262,6 +266,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
         messages: [...state.messages, assistantMsg],
         isLoading: false,
         aiState: "typing",
+        lastEmotion: emotion,
       }));
 
       // Fake streaming (typewriter effect)
@@ -309,6 +314,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
       set((state) => ({
         isLoading: false,
         aiState: null,
+        lastEmotion: "confused",
         messages: [
           ...state.messages,
           {
@@ -339,6 +345,10 @@ export const useAssistantStore = create<AssistantStoreState>()(
         if (!state) return;
         state.isLoading = false;
         state.aiState = null;
+        const lastAssistant = [...state.messages]
+          .reverse()
+          .find((m) => m.role === "assistant" && !m.isError && m.emotion);
+        state.lastEmotion = lastAssistant?.emotion ?? null;
       },
     }
   )

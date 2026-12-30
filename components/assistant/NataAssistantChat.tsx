@@ -23,6 +23,12 @@ import {
 } from "lucide-react";
 import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
 import { toastError } from "@/lib/toast";
+import {
+  EMOTION_AVATAR_RING_CLASS,
+  EMOTION_STATUS_LABEL,
+  EMOTION_STATUS_TEXT_CLASS,
+  mapAssistantEmotionToAvatar,
+} from "@/lib/assistantEmotion";
 import { NataBuddyAvatar } from "@/components/buddy/NataBuddyAvatar";
 import { TransactionApprovalCard } from "@/components/assistant/TransactionApprovalCard";
 import { TransferApprovalCard } from "@/components/assistant/TransferApprovalCard";
@@ -34,36 +40,6 @@ import {
   useAssistantStore,
 } from "@/store/useAssistantStore";
 
-import type { BuddyAIEmotion } from "@/lib/types/assistant";
-import type { BuddyIdleMicroId, BuddyMoodId, BuddyReactionId } from "@/lib/types/buddy";
-
-function mapEmotionToAvatar(
-  emotion: BuddyAIEmotion | undefined,
-  fallbackMood: BuddyMoodId
-): { mood: BuddyMoodId; reaction: BuddyReactionId; idleMicro: BuddyIdleMicroId } {
-  switch (emotion) {
-    case "happy":
-      return { mood: "happy", reaction: null, idleMicro: "sparkle-eyes" };
-    case "empathetic":
-      return { mood: "worried", reaction: null, idleMicro: "tilt" };
-    case "cautious":
-      return { mood: "alert", reaction: null, idleMicro: null };
-    case "confused":
-      return { mood: fallbackMood, reaction: "confused", idleMicro: null };
-    case "balanced":
-      return { mood: "balanced", reaction: null, idleMicro: null };
-    default:
-      return { mood: fallbackMood, reaction: null, idleMicro: null };
-  }
-}
-
-const EMOTION_STATUS_LABEL: Record<BuddyAIEmotion, string> = {
-  happy: "Ikut senang!",
-  balanced: "Asisten keuanganmu",
-  empathetic: "Turut prihatin, semangat ya",
-  cautious: "Yuk sedikit rem pelan-pelan",
-  confused: "Belum yakin maksudmu",
-};
 
 type Props = {
   compact?: boolean;
@@ -150,15 +126,25 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     latestMessage?.role === "assistant" && !latestMessage.isError
       ? latestMessage.emotion
       : undefined;
-  const headerVisual = mapEmotionToAvatar(latestAssistantEmotion, buddyMood);
+  const headerVisual = mapAssistantEmotionToAvatar(
+    latestAssistantEmotion,
+    buddyMood
+  );
+  const isPreparingReply = aiState === "thinking" || aiState === "searching";
   const headerReaction =
-    !aiState && latestMessage?.role === "assistant"
+    !isPreparingReply && !isScanningOcr && latestMessage?.role === "assistant"
       ? latestMessage.isError
         ? "confused"
         : latestMessage.action && latestMessage.cardStatus === "pending"
           ? "income"
           : headerVisual.reaction
       : null;
+  const avatarRingClass = latestAssistantEmotion
+    ? EMOTION_AVATAR_RING_CLASS[latestAssistantEmotion]
+    : "border-emerald-500/70";
+  const statusTextClass = latestAssistantEmotion
+    ? EMOTION_STATUS_TEXT_CLASS[latestAssistantEmotion]
+    : "text-muted-foreground";
 
   const statusLabel =
     isScanningOcr || aiState === "searching"
@@ -282,13 +268,15 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-emerald-500/70 bg-background">
+          <div
+            className={`h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 bg-background transition-colors duration-300 ${avatarRingClass}`}
+          >
             <NataBuddyAvatar
               config={buddyConfig}
-              mood={aiState || isScanningOcr ? buddyMood : headerVisual.mood}
+              mood={isPreparingReply || isScanningOcr ? buddyMood : headerVisual.mood}
               aiState={isScanningOcr ? "searching" : aiState}
               reaction={headerReaction}
-              idleMicro={!aiState && !isScanningOcr ? headerVisual.idleMicro : null}
+              idleMicro={!isScanningOcr && !isPreparingReply ? headerVisual.idleMicro : null}
               tight
             />
           </div>
@@ -299,7 +287,9 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
               </p>
               <Sparkles className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
             </div>
-            <p className="truncate text-xs text-muted-foreground">{statusLabel}</p>
+            <p className={`truncate text-xs transition-colors duration-300 ${statusTextClass}`}>
+              {statusLabel}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
