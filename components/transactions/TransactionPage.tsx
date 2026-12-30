@@ -101,7 +101,21 @@ export default function TransactionPage({
     searchQuery: "",
   });
 
-  useEffect(() => {
+  const [prevData, setPrevData] = useState(data);
+  const [prevSummary, setPrevSummary] = useState(summary);
+  const [prevPagination, setPrevPagination] = useState(pagination);
+  const [prevInitialPeriod, setPrevInitialPeriod] = useState(initialPeriod);
+
+  if (
+    data !== prevData ||
+    summary !== prevSummary ||
+    pagination !== prevPagination ||
+    initialPeriod !== prevInitialPeriod
+  ) {
+    setPrevData(data);
+    setPrevSummary(summary);
+    setPrevPagination(pagination);
+    setPrevInitialPeriod(initialPeriod);
     setTransactions(data);
     setSummaryState(summary ?? null);
     setPeriodState(initialPeriod ?? null);
@@ -113,7 +127,7 @@ export default function TransactionPage({
     };
     setTxPage(nextPagination.page);
     setPaginationState(nextPagination);
-  }, [data, initialPeriod, pagination, summary]);
+  }
 
   useEffect(() => {
     txQueryRef.current = {
@@ -321,7 +335,9 @@ export default function TransactionPage({
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
   useEffect(() => {
     if (dataVersion === 0 || !activeUserId) return;
-    void fetchTransactions();
+    queueMicrotask(() => {
+      void fetchTransactions();
+    });
   }, [activeUserId, dataVersion, fetchTransactions]);
 
   const openFilterModal = useCallback(() => {

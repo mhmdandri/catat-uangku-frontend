@@ -134,12 +134,16 @@ export default function NotificationsPage() {
   );
 
   useEffect(() => {
-    void fetchList(filter, page, false);
+    queueMicrotask(() => {
+      void fetchList(filter, page, false);
+    });
   }, [filter, page, fetchList]);
 
   useEffect(() => {
     if (syncVersion > 0) {
-      void fetchList(filter, page, true);
+      queueMicrotask(() => {
+        void fetchList(filter, page, true);
+      });
     }
   }, [syncVersion, filter, page, fetchList]);
 

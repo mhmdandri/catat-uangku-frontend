@@ -59,6 +59,7 @@ function buildShareMessage(bill: SplitBill, share: SplitBillShare, linkUrl: stri
 
 export function SplitBillsPage() {
   const { user, isLoading: isUserLoading } = useUser();
+  const userId = user?.data?.id;
   const [bills, setBills] = useState<SplitBill[]>([]);
   const [summary, setSummary] = useState<SplitBillSummary | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "settled">("all");
@@ -75,7 +76,7 @@ export function SplitBillsPage() {
   }
 
   const fetchAll = useCallback(async () => {
-    if (!user?.data?.id) return;
+    if (!userId) return;
     setLoading(true);
     try {
       const qs = filter === "all" ? "" : `?status=${filter}`;
@@ -90,15 +91,15 @@ export function SplitBillsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.data?.id, filter]);
+  }, [userId, filter]);
 
   useEffect(() => {
-    if (!isUserLoading && user?.data?.id) {
-      void fetchAll();
-    } else if (!isUserLoading) {
-      setLoading(false);
+    if (!isUserLoading && userId) {
+      queueMicrotask(() => {
+        void fetchAll();
+      });
     }
-  }, [fetchAll, isUserLoading, user?.data?.id]);
+  }, [fetchAll, isUserLoading, userId]);
 
   async function handleCopyShareMessage(bill: SplitBill, share: SplitBillShare) {
     try {
@@ -202,7 +203,7 @@ export function SplitBillsPage() {
       </div>
 
       {/* Bill List */}
-      {loading ? (
+      {(!isUserLoading && !userId ? false : loading) ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Memuat daftar split bill...
         </div>

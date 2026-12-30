@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ProfileHeaderCard from "@/components/profile/ProfileHeaderCard";
 import ProfileTabs from "@/components/profile/ProfileTabs";
@@ -70,7 +70,9 @@ const ProfilePage = () => {
     periodStartDay: profile?.period_start_day ?? fallbackPeriodStartDay ?? 1,
     buddyConfig: profile?.buddy_config ?? "",
   });
-  useEffect(() => {
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
     if (!user) {
       setProfileFormData({
         first_name: "",
@@ -79,17 +81,17 @@ const ProfilePage = () => {
         address: "",
         bio: "",
       });
-      return;
+    } else {
+      setProfileFormData({
+        first_name: user.userProfile.firstName || user.data.name || "",
+        last_name: user.userProfile.lastName || "",
+        phone: user.userProfile.phone || "",
+        address: user.userProfile.address || "",
+        bio: user.userProfile.bio || "",
+        birthdate: "",
+      });
     }
-    setProfileFormData({
-      first_name: user.userProfile.firstName || user.data.name || "",
-      last_name: user.userProfile.lastName || "",
-      phone: user.userProfile.phone || "",
-      address: user.userProfile.address || "",
-      bio: user.userProfile.bio || "",
-      birthdate: "",
-    });
-  }, [user]);
+  }
 
   const preferences = useMemo<Preferences>(
     () => ({
@@ -294,14 +296,18 @@ const ProfilePage = () => {
     }
   };
 
-  useEffect(() => {
+  const [prevSearchParams, setPrevSearchParams] = useState<typeof searchParams | null>(
+    null
+  );
+  if (searchParams !== prevSearchParams) {
+    setPrevSearchParams(searchParams);
     if (searchParams.get("edit") === "true") {
       setActiveTab("profile");
       setIsEditingProfile(true);
     } else if (searchParams.get("tab") === "buddy") {
       setActiveTab("buddy");
     }
-  }, [searchParams]);
+  }
 
   const isPageLoading = isUserLoading;
   return (

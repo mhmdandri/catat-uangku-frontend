@@ -101,7 +101,9 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    setIsOnline(navigator.onLine);
+    queueMicrotask(() => {
+      setIsOnline(navigator.onLine);
+    });
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     window.addEventListener("online", onOnline);

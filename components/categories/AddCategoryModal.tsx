@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -49,13 +49,18 @@ const AddCategoryModal = ({
   const [icon, setIcon] = useState(DEFAULT_ICON);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setName("");
-    setType(defaultType);
-    setColor(DEFAULT_COLOR);
-    setIcon(DEFAULT_ICON);
-  }, [defaultType, open]);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevDefaultType, setPrevDefaultType] = useState(defaultType);
+  if (open !== prevOpen || (open && defaultType !== prevDefaultType)) {
+    setPrevOpen(open);
+    setPrevDefaultType(defaultType);
+    if (open) {
+      setName("");
+      setType(defaultType);
+      setColor(DEFAULT_COLOR);
+      setIcon(DEFAULT_ICON);
+    }
+  }
 
   const handleSubmit = async () => {
     if (isSubmitting) return;

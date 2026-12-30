@@ -18,12 +18,15 @@ api.interceptors.response.use(
 
     // If unauthorized, redirect to login while preserving dashboard path + query (e.g. accept_token)
     if (status === 401 && typeof window !== "undefined") {
-      const { pathname, search } = window.location;
+      const { pathname, search, origin } = window.location;
       if (pathname.startsWith("/dashboard")) {
         const redirectTarget = encodeURIComponent(`${pathname}${search}`);
-        window.location.href = `/auth?sign=login&redirect=${redirectTarget}`;
+        window.location.href = new URL(
+          `/auth?sign=login&redirect=${redirectTarget}`,
+          origin
+        ).toString();
       } else if (!pathname.startsWith("/auth")) {
-        window.location.href = "/auth";
+        window.location.href = new URL("/auth", origin).toString();
       }
     }
 

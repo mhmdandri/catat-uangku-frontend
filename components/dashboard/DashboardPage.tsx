@@ -34,13 +34,14 @@ const EMPTY_CURRENT_MONTH = {
 export default function DashboardPage() {
   const { isOpen, closeModal } = useModalStore();
   const { user, isLoading: isUserLoading } = useUser();
+  const userId = user?.data?.id;
 
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null);
   const [isSummaryLoading, setIsSummaryLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchDashboardSummary = useCallback(async () => {
-    if (!user?.data?.id) {
+    if (!userId) {
       if (!isUserLoading) {
         setIsSummaryLoading(false);
       }
@@ -75,19 +76,21 @@ export default function DashboardPage() {
     } finally {
       setIsSummaryLoading(false);
     }
-  }, [isUserLoading, user?.data?.id]);
+  }, [isUserLoading, userId]);
 
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
 
   useEffect(() => {
-    if (!isUserLoading && user?.data?.id) {
-      void fetchDashboardSummary();
-    } else if (!isUserLoading && !user?.data?.id) {
-      setIsSummaryLoading(false);
+    if (!isUserLoading && userId) {
+      queueMicrotask(() => {
+        void fetchDashboardSummary();
+      });
     }
-  }, [fetchDashboardSummary, isUserLoading, user?.data?.id, dataVersion]);
+  }, [dataVersion, fetchDashboardSummary, isUserLoading, userId]);
 
-  const isLoading = isUserLoading || (isSummaryLoading && !summary);
+  const noUser = !isUserLoading && !userId;
+  const isLoading =
+    isUserLoading || ((noUser ? false : isSummaryLoading) && !summary);
 
   const primaryAccountSummary = summary?.accounts_summary?.[0];
   const totalBalance = primaryAccountSummary?.totalBalance ?? 0;

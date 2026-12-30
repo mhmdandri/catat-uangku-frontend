@@ -34,6 +34,7 @@ import { Transaction } from "@/lib/types/transaction";
 
 const AccountPage: React.FC = () => {
   const { user, isLoading: isUserLoading } = useUser();
+  const userId = user?.data.id;
   const showBalances = useToggleStore(
     (state) => state.toggles.balanceVisibility
   );
@@ -76,20 +77,12 @@ const AccountPage: React.FC = () => {
   });
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
   useEffect(() => {
+    if (isUserLoading || !userId) return;
     let active = true;
-    if (!user?.data.id) {
-      setAccounts([]);
-      setSummaries([]);
-      setFetchError(null);
-      setIsAccountsInitialLoading(false);
-      return;
-    }
-    const fetchAccounts = async () => {
-      setIsAccountsInitialLoading(true);
-      setFetchError(null);
+    (async () => {
       try {
         const response = await get<AccountListResponse>(
-          `/accounts/user/${user.data.id}`
+          `/accounts/user/${userId}`
         );
         if (!active) return;
         setAccounts(response.data ?? []);
@@ -102,12 +95,11 @@ const AccountPage: React.FC = () => {
       } finally {
         if (active) setIsAccountsInitialLoading(false);
       }
-    };
-    void fetchAccounts();
+    })();
     return () => {
       active = false;
     };
-  }, [user?.data.id, dataVersion]);
+  }, [dataVersion, isUserLoading, userId]);
   const loadTransactionsForAccount = useCallback(
     async (accountId: string) => {
       if (
@@ -157,7 +149,9 @@ const AccountPage: React.FC = () => {
         transactionsLoading
       )
     ) {
-      void loadTransactionsForAccount(selectedAccountId);
+      queueMicrotask(() => {
+        void loadTransactionsForAccount(selectedAccountId);
+      });
     }
   }, [
     accounts,
@@ -179,7 +173,7 @@ const AccountPage: React.FC = () => {
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (isAccountMutating) return;
-      if (!user?.data.id) {
+      if (!userId) {
         toastError("Pengguna tidak ditemukan");
         return;
       }
@@ -193,7 +187,7 @@ const AccountPage: React.FC = () => {
         const payload = createAccountPayload(formData);
         await post("/accounts", payload);
         const refreshed = await get<AccountListResponse>(
-          `/accounts/user/${user.data.id}`
+          `/accounts/user/${userId}`
         );
         toastSuccess("Akun berhasil ditambahkan");
         setAccounts(refreshed.data ?? []);
@@ -211,10 +205,9 @@ const AccountPage: React.FC = () => {
         setIsAccountMutating(false);
       }
     },
-    [formData, user?.data.id, closeModal, isAccountMutating, defaultCurrency]
+    [formData, userId, closeModal, isAccountMutating, defaultCurrency]
   );
   const refreshAccountsData = async () => {
-    const userId = user?.data.id;
     if (!userId) return;
     try {
       const response = await get<AccountListResponse>(
@@ -235,7 +228,7 @@ const AccountPage: React.FC = () => {
   const handleDelete = useCallback(
     async (accountId: string) => {
       if (isAccountMutating) return;
-      if (!user?.data.id) {
+      if (!userId) {
         toastError("Pengguna tidak ditemukan");
         return;
       }
@@ -244,7 +237,7 @@ const AccountPage: React.FC = () => {
       try {
         await del(`/accounts/${accountId}`);
         const refreshed = await get<AccountListResponse>(
-          `/accounts/user/${user.data.id}`
+          `/accounts/user/${userId}`
         );
         toastSuccess("Akun berhasil dihapus");
         setAccounts(refreshed.data ?? []);
@@ -263,7 +256,7 @@ const AccountPage: React.FC = () => {
         setIsAccountMutating(false);
       }
     },
-    [user?.data.id, isAccountMutating]
+    [userId, isAccountMutating]
   );
   const handleShowEdit = (accountId: string) => {
     setShowEditForm(true);
@@ -307,7 +300,9 @@ const AccountPage: React.FC = () => {
       setIsAccountMutating(false);
     }
   };
-  const isPageLoading = isUserLoading || isAccountsInitialLoading;
+  const noUser = !isUserLoading && !userId;
+  const isPageLoading =
+    isUserLoading || (noUser ? false : isAccountsInitialLoading);
   const { openModal } = useModalStore();
   return (
     <>

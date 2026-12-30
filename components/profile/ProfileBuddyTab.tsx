@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Save, Shuffle } from "lucide-react";
 import { NataBuddyAvatar } from "@/components/buddy/NataBuddyAvatar";
 import { Button } from "@/components/ui/button";
@@ -275,9 +275,11 @@ export default function ProfileBuddyTab() {
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const [prevSavedConfig, setPrevSavedConfig] = useState(savedConfig);
+  if (savedConfig !== prevSavedConfig) {
+    setPrevSavedConfig(savedConfig);
     setDraft(savedConfig);
-  }, [savedConfig]);
+  }
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(savedConfig);
   const moodMeta = BUDDY_MOOD_META[previewMood];

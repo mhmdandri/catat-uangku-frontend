@@ -19,6 +19,7 @@ type Props = {
 
 export function SettleShareModal({ bill, share, onClose, onSettled }: Props) {
   const { user } = useUser();
+  const userId = user?.data?.id;
   const [recordIncome, setRecordIncome] = useState(false);
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -27,12 +28,12 @@ export function SettleShareModal({ bill, share, onClose, onSettled }: Props) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!user?.data?.id) return;
+    if (!userId) return;
     let cancelled = false;
     async function load() {
       try {
         const [accRes, catRes] = await Promise.all([
-          get<AccountListResponse>(`/accounts/user/${user!.data.id}`),
+          get<AccountListResponse>(`/accounts/user/${userId}`),
           get<{ data: Category[] }>("/categories"),
         ]);
         if (cancelled) return;
@@ -61,7 +62,7 @@ export function SettleShareModal({ bill, share, onClose, onSettled }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [user?.data?.id]);
+  }, [userId]);
 
   async function handleConfirm() {
     if (recordIncome && (!accountId || !categoryId)) {
