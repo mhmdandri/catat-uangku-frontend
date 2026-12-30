@@ -99,9 +99,11 @@ export function NataHeaderBuddy() {
 
   const effectiveMood: BuddyMoodId = nightSleep ? "sleepy" : mood;
 
-  useEffect(() => {
+  const [prevMoodSync, setPrevMoodSync] = useState({ mood, moodMessage });
+  if (prevMoodSync.mood !== mood || prevMoodSync.moodMessage !== moodMessage) {
+    setPrevMoodSync({ mood, moodMessage });
     setAutoMessage(null);
-  }, [mood, moodMessage]);
+  }
 
   useEffect(() => {
     const rotate = setInterval(() => {

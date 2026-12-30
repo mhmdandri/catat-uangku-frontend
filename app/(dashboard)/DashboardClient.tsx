@@ -103,7 +103,7 @@ export function DashboardClient({ children }: { children: ReactNode }) {
           <div
             className={
               isAssistantPage
-                ? "flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-3 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-4 lg:p-6 lg:pb-6"
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-6 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-6"
                 : "flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-6"
             }
           >

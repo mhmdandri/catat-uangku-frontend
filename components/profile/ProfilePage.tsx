@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ProfileHeaderCard from "@/components/profile/ProfileHeaderCard";
 import ProfileTabs from "@/components/profile/ProfileTabs";
@@ -49,13 +49,26 @@ const ProfilePage = () => {
     (state) => state.toggles.balanceVisibility
   );
   const setToggle = useToggleStore((state) => state.setToggle);
-  const [profileFormData, setProfileFormData] = useState<ProfileUpdatePayload>({
-    first_name: "",
-    last_name: "",
-    phone: "",
-    address: "",
-    bio: "",
-  });
+  const [prevUser, setPrevUser] = useState(user);
+  const [profileFormData, setProfileFormData] = useState<ProfileUpdatePayload>(
+    () =>
+      user
+        ? {
+            first_name: user.userProfile.firstName || user.data.name || "",
+            last_name: user.userProfile.lastName || "",
+            phone: user.userProfile.phone || "",
+            address: user.userProfile.address || "",
+            bio: user.userProfile.bio || "",
+            birthdate: "",
+          }
+        : {
+            first_name: "",
+            last_name: "",
+            phone: "",
+            address: "",
+            bio: "",
+          }
+  );
   const mapProfileToUserProfile = (
     profile: Profile | null | undefined,
     fallbackName: string,
@@ -70,7 +83,8 @@ const ProfilePage = () => {
     periodStartDay: profile?.period_start_day ?? fallbackPeriodStartDay ?? 1,
     buddyConfig: profile?.buddy_config ?? "",
   });
-  useEffect(() => {
+  if (prevUser !== user) {
+    setPrevUser(user);
     if (!user) {
       setProfileFormData({
         first_name: "",
@@ -79,17 +93,17 @@ const ProfilePage = () => {
         address: "",
         bio: "",
       });
-      return;
+    } else {
+      setProfileFormData({
+        first_name: user.userProfile.firstName || user.data.name || "",
+        last_name: user.userProfile.lastName || "",
+        phone: user.userProfile.phone || "",
+        address: user.userProfile.address || "",
+        bio: user.userProfile.bio || "",
+        birthdate: "",
+      });
     }
-    setProfileFormData({
-      first_name: user.userProfile.firstName || user.data.name || "",
-      last_name: user.userProfile.lastName || "",
-      phone: user.userProfile.phone || "",
-      address: user.userProfile.address || "",
-      bio: user.userProfile.bio || "",
-      birthdate: "",
-    });
-  }, [user]);
+  }
 
   const preferences = useMemo<Preferences>(
     () => ({
@@ -294,14 +308,19 @@ const ProfilePage = () => {
     }
   };
 
-  useEffect(() => {
+  const searchParamsKey = `${searchParams.get("edit") ?? ""}:${searchParams.get("tab") ?? ""}`;
+  const [prevSearchParamsKey, setPrevSearchParamsKey] = useState<string | null>(
+    null
+  );
+  if (prevSearchParamsKey !== searchParamsKey) {
+    setPrevSearchParamsKey(searchParamsKey);
     if (searchParams.get("edit") === "true") {
       setActiveTab("profile");
       setIsEditingProfile(true);
     } else if (searchParams.get("tab") === "buddy") {
       setActiveTab("buddy");
     }
-  }, [searchParams]);
+  }
 
   const isPageLoading = isUserLoading;
   return (

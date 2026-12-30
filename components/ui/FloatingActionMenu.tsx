@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDeviceStore } from "@/store/useDeviceStore";
+import { useAssistantStore } from "@/store/useAssistantStore";
 
 export type FloatingActionMenuOption = {
   id: string;
@@ -41,15 +42,27 @@ export function FloatingActionMenu({
   containerClassName,
 }: Props) {
   const isDesktop = useDeviceStore((state) => state.isDesktop);
+  const isAssistantWidgetOpen = useAssistantStore((s) => s.isWidgetOpen);
+  const setFabMenuOpen = useAssistantStore((s) => s.setFabMenuOpen);
 
   useEffect(() => {
-    if (open && isDesktop) {
+    if (open && (isDesktop || isAssistantWidgetOpen)) {
       onOpenChange(false);
     }
-  }, [open, isDesktop, onOpenChange]);
+  }, [open, isDesktop, isAssistantWidgetOpen, onOpenChange]);
 
   useEffect(() => {
-    if (!open) return;
+    setFabMenuOpen(open && !isAssistantWidgetOpen);
+  }, [open, isAssistantWidgetOpen, setFabMenuOpen]);
+
+  useEffect(() => {
+    return () => {
+      setFabMenuOpen(false);
+    };
+  }, [setFabMenuOpen]);
+
+  useEffect(() => {
+    if (!open || isAssistantWidgetOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onOpenChange(false);
@@ -57,7 +70,11 @@ export function FloatingActionMenu({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
+  }, [open, isAssistantWidgetOpen, onOpenChange]);
+
+  if (isAssistantWidgetOpen) {
+    return null;
+  }
 
   const handleMainPress = () => {
     if (disabled) return;

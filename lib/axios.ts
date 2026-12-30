@@ -21,9 +21,9 @@ api.interceptors.response.use(
       const { pathname, search } = window.location;
       if (pathname.startsWith("/dashboard")) {
         const redirectTarget = encodeURIComponent(`${pathname}${search}`);
-        window.location.href = `/auth?sign=login&redirect=${redirectTarget}`;
+        window.location.replace(`/auth?sign=login&redirect=${redirectTarget}`);
       } else if (!pathname.startsWith("/auth")) {
-        window.location.href = "/auth";
+        window.location.replace("/auth");
       }
     }
 

@@ -79,6 +79,7 @@ const EditTransaction = ({
   const [isAccountsLoading, setIsAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const { user, isLoading: isUserLoading } = useUser();
+  const currentUserId = user?.data.id;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [transactionType, setTransactionType] =
     useState<TransactionType>("expense");
@@ -135,7 +136,7 @@ const EditTransaction = ({
       setIsAccountsLoading(true);
       return;
     }
-    if (!user?.data.id) {
+    if (!currentUserId) {
       setAccounts([]);
       setAccountsError("Pengguna tidak ditemukan");
       setIsAccountsLoading(false);
@@ -145,7 +146,7 @@ const EditTransaction = ({
     setAccountsError(null);
     try {
       const res = await get<AccountListResponse>(
-        `/accounts/user/${user.data.id}`
+        `/accounts/user/${currentUserId}`
       );
       setAccounts(res.data ?? []);
     } catch (error) {
@@ -157,50 +158,53 @@ const EditTransaction = ({
     } finally {
       setIsAccountsLoading(false);
     }
-  }, [user?.data.id, isUserLoading]);
+  }, [currentUserId, isUserLoading]);
 
-  useEffect(() => {
-    if (!open) return;
-    void fetchCategories();
-  }, [fetchCategories, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    void fetchAccounts();
-  }, [fetchAccounts, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (!transaction) {
-      setFormData(buildInitialForm());
-      setSelectedCategory(undefined);
-      setTransactionType("expense");
-      setGroupId(null);
-      return;
-    }
-    setFormData(buildInitialForm(transaction));
-    setTransactionType(transaction.type);
-    setSelectedCategory(buildFallbackCategory(transaction));
-    setGroupId(transaction.group_id ?? null);
-  }, [open, transaction]);
-
-  useEffect(() => {
-    if (!open) {
+  const [prevSync, setPrevSync] = useState({ open, transaction });
+  if (prevSync.open !== open || prevSync.transaction !== transaction) {
+    setPrevSync({ open, transaction });
+    if (open) {
+      if (!transaction) {
+        setFormData(buildInitialForm());
+        setSelectedCategory(undefined);
+        setTransactionType("expense");
+        setGroupId(null);
+      } else {
+        setFormData(buildInitialForm(transaction));
+        setTransactionType(transaction.type);
+        setSelectedCategory(buildFallbackCategory(transaction));
+        setGroupId(transaction.group_id ?? null);
+      }
+    } else {
       setShowAddCategory(false);
       setCategoryToDelete(null);
       setIsDeletingCategory(false);
     }
-  }, [open]);
+  }
+
+  const firstScopedAccountId = scopedAccounts[0]?.id ?? "";
+  if (
+    open &&
+    firstScopedAccountId &&
+    (!formData.account ||
+      !scopedAccounts.some((acc) => acc.id === formData.account))
+  ) {
+    setFormData((prev) => ({ ...prev, account: firstScopedAccountId }));
+  }
 
   useEffect(() => {
-    if (!scopedAccounts.length || !open) return;
-    if (
-      !formData.account ||
-      !scopedAccounts.some((acc) => acc.id === formData.account)
-    ) {
-      setFormData((prev) => ({ ...prev, account: scopedAccounts[0].id }));
-    }
-  }, [formData.account, open, scopedAccounts]);
+    if (!open) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchCategories();
+        void fetchAccounts();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAccounts, fetchCategories, open]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -231,8 +235,6 @@ const EditTransaction = ({
     },
     []
   );
-
-  const currentUserId = user?.data.id;
 
   const checkCanDeleteCategory = useCallback(
     (category: Category) =>

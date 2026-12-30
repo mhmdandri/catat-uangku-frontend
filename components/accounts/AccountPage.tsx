@@ -34,6 +34,7 @@ import { Transaction } from "@/lib/types/transaction";
 
 const AccountPage: React.FC = () => {
   const { user, isLoading: isUserLoading } = useUser();
+  const userId = user?.data.id;
   const showBalances = useToggleStore(
     (state) => state.toggles.balanceVisibility
   );
@@ -75,13 +76,19 @@ const AccountPage: React.FC = () => {
     is_active: true,
   });
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
-  useEffect(() => {
-    let active = true;
-    if (!user?.data.id) {
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (prevUserId !== userId) {
+    setPrevUserId(userId);
+    if (!userId) {
       setAccounts([]);
       setSummaries([]);
       setFetchError(null);
       setIsAccountsInitialLoading(false);
+    }
+  }
+  useEffect(() => {
+    let active = true;
+    if (!userId) {
       return;
     }
     const fetchAccounts = async () => {
@@ -89,7 +96,7 @@ const AccountPage: React.FC = () => {
       setFetchError(null);
       try {
         const response = await get<AccountListResponse>(
-          `/accounts/user/${user.data.id}`
+          `/accounts/user/${userId}`
         );
         if (!active) return;
         setAccounts(response.data ?? []);
@@ -107,7 +114,7 @@ const AccountPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user?.data.id, dataVersion]);
+  }, [userId, dataVersion]);
   const loadTransactionsForAccount = useCallback(
     async (accountId: string) => {
       if (
@@ -151,14 +158,23 @@ const AccountPage: React.FC = () => {
     if (!selectedAccountId) return;
     if (!accounts.some((account) => account.id === selectedAccountId)) return;
     if (
-      shouldFetchTransactions(
+      !shouldFetchTransactions(
         selectedAccountId,
         transactionsByAccount,
         transactionsLoading
       )
     ) {
-      void loadTransactionsForAccount(selectedAccountId);
+      return;
     }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void loadTransactionsForAccount(selectedAccountId);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [
     accounts,
     selectedAccountId,
@@ -179,7 +195,7 @@ const AccountPage: React.FC = () => {
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       if (isAccountMutating) return;
-      if (!user?.data.id) {
+      if (!userId) {
         toastError("Pengguna tidak ditemukan");
         return;
       }
@@ -193,7 +209,7 @@ const AccountPage: React.FC = () => {
         const payload = createAccountPayload(formData);
         await post("/accounts", payload);
         const refreshed = await get<AccountListResponse>(
-          `/accounts/user/${user.data.id}`
+          `/accounts/user/${userId}`
         );
         toastSuccess("Akun berhasil ditambahkan");
         setAccounts(refreshed.data ?? []);
@@ -211,7 +227,7 @@ const AccountPage: React.FC = () => {
         setIsAccountMutating(false);
       }
     },
-    [formData, user?.data.id, closeModal, isAccountMutating, defaultCurrency]
+    [formData, userId, closeModal, isAccountMutating, defaultCurrency]
   );
   const refreshAccountsData = async () => {
     const userId = user?.data.id;
@@ -235,7 +251,7 @@ const AccountPage: React.FC = () => {
   const handleDelete = useCallback(
     async (accountId: string) => {
       if (isAccountMutating) return;
-      if (!user?.data.id) {
+      if (!userId) {
         toastError("Pengguna tidak ditemukan");
         return;
       }
@@ -244,7 +260,7 @@ const AccountPage: React.FC = () => {
       try {
         await del(`/accounts/${accountId}`);
         const refreshed = await get<AccountListResponse>(
-          `/accounts/user/${user.data.id}`
+          `/accounts/user/${userId}`
         );
         toastSuccess("Akun berhasil dihapus");
         setAccounts(refreshed.data ?? []);
@@ -263,7 +279,7 @@ const AccountPage: React.FC = () => {
         setIsAccountMutating(false);
       }
     },
-    [user?.data.id, isAccountMutating]
+    [userId, isAccountMutating]
   );
   const handleShowEdit = (accountId: string) => {
     setShowEditForm(true);

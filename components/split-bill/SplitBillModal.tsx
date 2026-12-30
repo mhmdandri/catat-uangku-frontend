@@ -44,6 +44,7 @@ type Props = {
 
 export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
   const { user } = useUser();
+  const userId = user?.data?.id;
   const payerName = (user?.data?.name || "Saya").trim();
 
   const [title, setTitle] = useState("");
@@ -75,34 +76,39 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setParticipants([
-      { key: "payer", name: payerName, user_email: "", is_payer: true },
-    ]);
-    setItems([]);
-    setTitle("");
-    setDescription("");
-    setSplitType("equal");
-    setTotalAmount("");
-    setTaxAmount("");
-    setServiceAmount("");
-    setDiscountAmount("");
-    setNewParticipantName("");
-    setRecordExpense(false);
-    setAccountId("");
-    setCategoryId("");
-    setOcrExpectedTotal(null);
-    setDate(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }));
-  }, [isOpen, payerName]);
+  const [prevOpenSync, setPrevOpenSync] = useState({ isOpen, payerName });
+  if (prevOpenSync.isOpen !== isOpen || prevOpenSync.payerName !== payerName) {
+    setPrevOpenSync({ isOpen, payerName });
+    if (isOpen) {
+      setParticipants([
+        { key: "payer", name: payerName, user_email: "", is_payer: true },
+      ]);
+      setItems([]);
+      setTitle("");
+      setDescription("");
+      setSplitType("equal");
+      setTotalAmount("");
+      setTaxAmount("");
+      setServiceAmount("");
+      setDiscountAmount("");
+      setNewParticipantName("");
+      setRecordExpense(false);
+      setAccountId("");
+      setCategoryId("");
+      setOcrExpectedTotal(null);
+      setDate(
+        new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" })
+      );
+    }
+  }
 
   useEffect(() => {
-    if (!isOpen || !user?.data?.id) return;
+    if (!isOpen || !userId) return;
     let cancelled = false;
     async function load() {
       try {
         const [accRes, catRes] = await Promise.all([
-          get<AccountListResponse>(`/accounts/user/${user!.data.id}`),
+          get<AccountListResponse>(`/accounts/user/${userId}`),
           get<{ data: Category[] }>("/categories"),
         ]);
         if (cancelled) return;
@@ -124,7 +130,7 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, user?.data?.id]);
+  }, [isOpen, userId]);
 
   const itemsSubtotal = useMemo(
     () =>

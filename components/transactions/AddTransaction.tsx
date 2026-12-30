@@ -70,6 +70,7 @@ const AddTransaction = ({
   const [isAccountsLoading, setIsAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const { user, isLoading: isUserLoading } = useUser();
+  const currentUserId = user?.data.id;
   const transactionModalType = useModalStore(
     (state) => state.modalData.transaction?.type
   );
@@ -126,7 +127,7 @@ const AddTransaction = ({
       setIsAccountsLoading(true);
       return;
     }
-    if (!user?.data.id) {
+    if (!currentUserId) {
       setAccounts([]);
       setAccountsError("Pengguna tidak ditemukan");
       setIsAccountsLoading(false);
@@ -136,7 +137,7 @@ const AddTransaction = ({
     setAccountsError(null);
     try {
       const res = await get<AccountListResponse>(
-        `/accounts/user/${user.data.id}`
+        `/accounts/user/${currentUserId}`
       );
       setAccounts(res.data ?? []);
     } catch (error) {
@@ -148,52 +149,56 @@ const AddTransaction = ({
     } finally {
       setIsAccountsLoading(false);
     }
-  }, [user?.data.id, isUserLoading]);
+  }, [currentUserId, isUserLoading]);
 
-  useEffect(() => {
-    if (!scopedAccounts.length) return;
-    if (
-      !formData.account ||
-      !scopedAccounts.some((acc) => acc.id === formData.account)
-    ) {
-      setFormData((prev) => ({ ...prev, account: scopedAccounts[0].id }));
-    }
-  }, [formData.account, scopedAccounts]);
-
-  useEffect(() => {
-    if (!open) return;
-    setFormData((prev) => ({ ...prev, scope }));
-  }, [open, scope]);
-
-  useEffect(() => {
-    if (!open) return;
-    const initialType =
-      transactionModalType === "income" || transactionModalType === "expense"
-        ? transactionModalType
-        : "expense";
-    setTransactionType(initialType);
-    setSelectedCategory(undefined);
-  }, [open, transactionModalType]);
-
-  useEffect(() => {
-    if (!open) {
+  const [prevOpenSync, setPrevOpenSync] = useState({
+    open,
+    scope,
+    transactionModalType,
+  });
+  if (
+    prevOpenSync.open !== open ||
+    prevOpenSync.scope !== scope ||
+    prevOpenSync.transactionModalType !== transactionModalType
+  ) {
+    setPrevOpenSync({ open, scope, transactionModalType });
+    if (open) {
+      setFormData((prev) => ({ ...prev, scope }));
+      const initialType =
+        transactionModalType === "income" || transactionModalType === "expense"
+          ? transactionModalType
+          : "expense";
+      setTransactionType(initialType);
+      setSelectedCategory(undefined);
+    } else {
       setShowAddCategory(false);
       setCategoryToDelete(null);
       setIsDeletingCategory(false);
     }
-  }, [open]);
+  }
+
+  const firstScopedAccountId = scopedAccounts[0]?.id ?? "";
+  if (
+    firstScopedAccountId &&
+    (!formData.account ||
+      !scopedAccounts.some((acc) => acc.id === formData.account))
+  ) {
+    setFormData((prev) => ({ ...prev, account: firstScopedAccountId }));
+  }
 
   useEffect(() => {
-    if (open) {
-      void fetchCategories();
-    }
-  }, [fetchCategories, open]);
-
-  useEffect(() => {
-    if (open) {
-      void fetchAccounts();
-    }
-  }, [fetchAccounts, open]);
+    if (!open) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchCategories();
+        void fetchAccounts();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAccounts, fetchCategories, open]);
 
   useEffect(() => {
     if (selectedCategory && setForm) {
@@ -237,8 +242,6 @@ const AddTransaction = ({
     },
     []
   );
-
-  const currentUserId = user?.data.id;
 
   const checkCanDeleteCategory = useCallback(
     (category: Category) =>

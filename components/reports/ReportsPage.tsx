@@ -74,6 +74,8 @@ export default function ReportsPage() {
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const hasLoadedInitialRef = useRef(false);
 
+  const userId = user?.data?.id;
+
   const fetchReport = useCallback(
     async (
       options: {
@@ -82,7 +84,7 @@ export default function ReportsPage() {
       },
       initial = false,
     ) => {
-      if (!user?.data?.id) {
+      if (!userId) {
         if (!isUserLoading) {
           setIsLoading(false);
         }
@@ -142,19 +144,27 @@ export default function ReportsPage() {
         setIsRefreshing(false);
       }
     },
-    [isUserLoading, user?.data?.id],
+    [isUserLoading, userId],
   );
 
+  if (!isUserLoading && !userId && isLoading) {
+    setIsLoading(false);
+  }
+
   useEffect(() => {
-    if (isUserLoading) return;
-    if (!user?.data?.id) {
-      setIsLoading(false);
-      return;
-    }
+    if (isUserLoading || !userId) return;
     if (hasLoadedInitialRef.current) return;
     hasLoadedInitialRef.current = true;
-    void fetchReport({ preset: "this_period", range: {} }, true);
-  }, [fetchReport, isUserLoading, user?.data?.id]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchReport({ preset: "this_period", range: {} }, true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchReport, isUserLoading, userId]);
 
   const reloadCurrentReport = useCallback(
     () =>
@@ -167,9 +177,17 @@ export default function ReportsPage() {
 
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
   useEffect(() => {
-    if (dataVersion === 0 || isUserLoading || !user?.data?.id) return;
-    void reloadCurrentReport();
-  }, [dataVersion, isUserLoading, reloadCurrentReport, user?.data?.id]);
+    if (dataVersion === 0 || isUserLoading || !userId) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void reloadCurrentReport();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataVersion, isUserLoading, reloadCurrentReport, userId]);
 
   const handleSelectPreset = (preset: Exclude<PeriodPreset, "custom">) => {
     setPeriodPreset(preset);

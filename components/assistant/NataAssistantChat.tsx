@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ChangeEvent,
   type ClipboardEvent,
   type FormEvent,
@@ -68,6 +69,23 @@ const QUICK_PROMPTS = [
   "Cek saldo semua rekening saya",
 ];
 
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOnlineSnapshot() {
+  return navigator.onLine;
+}
+
+function getServerOnlineSnapshot() {
+  return true;
+}
+
 type Props = {
   compact?: boolean;
   headerActions?: ReactNode;
@@ -94,23 +112,15 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
   const [scanMenuOpen, setScanMenuOpen] = useState(false);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(true);
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineSnapshot,
+    getServerOnlineSnapshot
+  );
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    setIsOnline(navigator.onLine);
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, []);
 
   useEffect(() => {
     if (!scanMenuOpen && !lightboxImageUrl) return;
@@ -259,7 +269,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 shrink-0">
+      <div
+        className={`flex items-center justify-between gap-3 border-b border-border bg-card py-3 shrink-0 ${
+          compact ? "px-4" : "px-4 sm:px-6"
+        }`}
+      >
         <div className="flex items-center gap-3 min-w-0">
           <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-emerald-500/70 bg-background">
             <NataBuddyAvatar
@@ -295,7 +309,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+      <div
+        className={`flex-1 overflow-y-auto py-4 space-y-4 ${
+          compact ? "px-4" : "px-4 sm:px-6"
+        }`}
+      >
         {messages.map((msg) => {
           const isUser = msg.role === "user";
           const msgActions =
@@ -415,7 +433,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
 
       {/* Quick Prompts */}
       {messages.length <= 1 && !pendingReceipt && !isScanningOcr && (
-        <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+        <div
+          className={`flex flex-wrap gap-1.5 pb-2 ${
+            compact ? "px-4" : "px-4 sm:px-6"
+          }`}
+        >
           {QUICK_PROMPTS.map((prompt) => (
             <button
               key={prompt}
@@ -489,7 +511,9 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       {/* Composer */}
       <form
         onSubmit={handleSubmit}
-        className="flex items-end gap-2 border-t border-border bg-card p-3 shrink-0"
+        className={`flex items-end gap-2 border-t border-border bg-card shrink-0 ${
+          compact ? "p-3" : "p-3 sm:px-6 sm:py-3.5"
+        }`}
       >
         <input
           ref={fileInputRef}

@@ -165,16 +165,25 @@ function AcceptTokenForm({
     };
   }, [parsed.token, pendingInvitations]);
 
+  const previewKey = `${parsed.token}:${effectiveGroupId ?? ""}`;
+  const [prevPreviewKey, setPrevPreviewKey] = useState(previewKey);
+  if (prevPreviewKey !== previewKey) {
+    setPrevPreviewKey(previewKey);
+    if (!parsed.token || parsed.token.length < 8) {
+      setFetchedPreview(null);
+      setIsPreviewLoading(false);
+    } else {
+      setIsPreviewLoading(true);
+    }
+  }
+
   useEffect(() => {
     const token = parsed.token;
     if (!token || token.length < 8) {
-      setFetchedPreview(null);
-      setIsPreviewLoading(false);
       return;
     }
 
     let cancelled = false;
-    setIsPreviewLoading(true);
     const delayMs = token === initialToken.trim() ? 0 : 300;
 
     const timer = window.setTimeout(async () => {

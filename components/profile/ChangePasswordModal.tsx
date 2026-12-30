@@ -41,7 +41,7 @@ const ChangePasswordModal: React.FC<Props> = ({ open, onClose }) => {
       );
       if (res?.reauth_required && typeof window !== "undefined") {
         setTimeout(() => {
-          window.location.href = "/auth?sign=login";
+          window.location.replace("/auth?sign=login");
         }, 1200);
       }
     } catch (error) {

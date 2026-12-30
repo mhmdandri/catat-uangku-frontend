@@ -92,6 +92,7 @@ type ConfirmDialogState =
 export default function GroupDetailView({ groupId }: Props) {
   const router = useRouter();
   const { user, isLoading: isUserLoading } = useUser();
+  const userId = user?.data?.id;
   const { isOpen, openModal, closeModal } = useModalStore();
 
   const [group, setGroup] = useState<Group | null>(null);
@@ -348,7 +349,7 @@ export default function GroupDetailView({ groupId }: Props) {
       type?: "all" | TransactionType;
       search?: string;
     }) => {
-      if (!user?.data?.id) return;
+      if (!userId) return;
       const current = txQueryRef.current;
       const targetRange = overrides?.range ?? current.dateRange;
       const targetPage = overrides?.page ?? current.page;
@@ -367,7 +368,7 @@ export default function GroupDetailView({ groupId }: Props) {
             targetSearch,
             reqId,
           ),
-          get<AccountListResponse>(`/accounts/user/${user.data.id}`),
+          get<AccountListResponse>(`/accounts/user/${userId}`),
         ]);
 
         const loadedGroup = groupRes.data;
@@ -382,7 +383,7 @@ export default function GroupDetailView({ groupId }: Props) {
           (m) => m.is_active,
         );
         const role = activeMembers.find(
-          (m) => m.user_id === user.data.id,
+          (m) => m.user_id === userId,
         )?.role;
         if (role === "owner" || role === "admin") {
           const invRes = await get<{ data: GroupInvitation[] }>(
@@ -403,14 +404,21 @@ export default function GroupDetailView({ groupId }: Props) {
         setIsInitialLoading(false);
       }
     },
-    [fetchGroupTransactionsPage, groupId, user?.data?.id],
+    [fetchGroupTransactionsPage, groupId, userId],
   );
 
   useEffect(() => {
-    if (!isUserLoading && user?.data?.id) {
-      void fetchGroupWorkspace();
-    }
-  }, [fetchGroupWorkspace, isUserLoading, user?.data?.id]);
+    if (isUserLoading || !userId) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchGroupWorkspace();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchGroupWorkspace, isUserLoading, userId]);
 
   const totalGroupBalance = useMemo(
     () =>

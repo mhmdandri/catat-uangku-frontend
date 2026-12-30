@@ -134,13 +134,28 @@ export default function NotificationsPage() {
   );
 
   useEffect(() => {
-    void fetchList(filter, page, false);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchList(filter, page, false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [filter, page, fetchList]);
 
   useEffect(() => {
-    if (syncVersion > 0) {
-      void fetchList(filter, page, true);
-    }
+    if (syncVersion <= 0) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchList(filter, page, true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [syncVersion, filter, page, fetchList]);
 
   const handleFilterChange = (nextValue: string) => {

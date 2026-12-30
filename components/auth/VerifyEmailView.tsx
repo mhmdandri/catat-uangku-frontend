@@ -26,22 +26,26 @@ const VerifyEmailView: React.FC = () => {
   const [status, setStatus] = useState<VerifyStatus>(
     token ? "verifying" : "missing"
   );
+  const [prevToken, setPrevToken] = useState(token);
   const [message, setMessage] = useState("");
   const [resendEmail, setResendEmail] = useState("");
   const [isResending, setIsResending] = useState(false);
   const [resendSent, setResendSent] = useState(false);
   const verifiedOnceRef = useRef(false);
 
+  if (prevToken !== token) {
+    setPrevToken(token);
+    setStatus(token ? "verifying" : "missing");
+  }
+
   useEffect(() => {
     if (!token) {
-      setStatus("missing");
       return;
     }
     if (verifiedOnceRef.current) return;
     verifiedOnceRef.current = true;
 
     let cancelled = false;
-    setStatus("verifying");
 
     post<{ message: string }, { token: string }>("/auth/verify-email", {
       token,

@@ -100,6 +100,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
   defaultToAccountId,
 }) => {
   const { user, isLoading: isUserLoading } = useUser();
+  const userId = user?.data.id;
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -130,7 +131,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
 
   const fetchFormData = useCallback(async () => {
     if (isUserLoading) return;
-    if (!user?.data.id) {
+    if (!userId) {
       setLoadError("Pengguna tidak ditemukan");
       return;
     }
@@ -139,11 +140,11 @@ const TransferForm: React.FC<TransferFormProps> = ({
     setLoadError(null);
     try {
       const [accRes, catRes, grpRes] = await Promise.all([
-        get<AccountListResponse>(`/accounts/user/${user.data.id}`),
+        get<AccountListResponse>(`/accounts/user/${userId}`),
         get<{ data: Category[] }>("/categories").catch(() => ({
           data: [] as Category[],
         })),
-        get<GroupListResponse>(`/groups/user/${user.data.id}`).catch(() => ({
+        get<GroupListResponse>(`/groups/user/${userId}`).catch(() => ({
           data: [] as Group[],
         })),
       ]);
@@ -162,13 +163,42 @@ const TransferForm: React.FC<TransferFormProps> = ({
     } finally {
       setIsLoadingData(false);
     }
-  }, [isUserLoading, user?.data.id]);
+  }, [isUserLoading, userId]);
+
+  const [prevOpenSync, setPrevOpenSync] = useState({
+    isOpen,
+    defaultFromAccountId,
+    defaultToAccountId,
+  });
+  if (
+    prevOpenSync.isOpen !== isOpen ||
+    prevOpenSync.defaultFromAccountId !== defaultFromAccountId ||
+    prevOpenSync.defaultToAccountId !== defaultToAccountId
+  ) {
+    setPrevOpenSync({ isOpen, defaultFromAccountId, defaultToAccountId });
+    if (isOpen) {
+      setFromAccountId(defaultFromAccountId ?? "");
+      setToAccountId(defaultToAccountId ?? "");
+      setTitle("");
+      setAmount("");
+      setDescription("");
+      setDate(getTodayDateInput());
+      setSubmitError(null);
+    }
+  }
 
   useEffect(() => {
     if (!isOpen) return;
-    resetForm();
-    void fetchFormData();
-  }, [isOpen, resetForm, fetchFormData]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchFormData();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, fetchFormData]);
 
   const groupNameMap = useMemo(() => {
     const map: Record<string, string> = {};

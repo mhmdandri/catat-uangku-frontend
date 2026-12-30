@@ -4,7 +4,6 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { CreditCard, Users } from "lucide-react";
 import { useModalStore } from "@/store/useModalStore";
-import { useAssistantStore } from "@/store/useAssistantStore";
 import {
   FloatingActionMenu,
   type FloatingActionMenuOption,
@@ -14,11 +13,7 @@ import { getTransactionFloatingOptions } from "@/lib/floatingMenuOptions";
 export function FloatingButton() {
   const pathname = usePathname();
   const { openModal } = useModalStore();
-  const isAssistantWidgetOpen = useAssistantStore((s) => s.isWidgetOpen);
-  const setFabMenuOpen = useAssistantStore((s) => s.setFabMenuOpen);
   const [openPathname, setOpenPathname] = useState<string | null>(null);
-
-  if (isAssistantWidgetOpen) return null;
 
   const isDashboardPage = pathname === "/dashboard";
   const isTransactionsPage = pathname.startsWith("/dashboard/transactions");
@@ -75,7 +70,6 @@ export function FloatingButton() {
       open={menuOpen}
       onOpenChange={(nextOpen) => {
         setOpenPathname(nextOpen ? pathname : null);
-        setFabMenuOpen(nextOpen);
       }}
       hasSubmenu={options.length > 0}
       menuAriaLabel={menuAriaLabel}

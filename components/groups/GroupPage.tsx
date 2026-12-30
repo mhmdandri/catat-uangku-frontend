@@ -44,6 +44,7 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useUser();
+  const userId = user?.data?.id;
   const { isOpen, openModal, closeModal } = useModalStore();
 
   const [groupsState, setGroupsState] = useState<Group[]>(data ?? []);
@@ -59,10 +60,12 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   const acceptTokenFromUrl = searchParams.get("accept_token") ?? "";
   const acceptGroupFromUrl = searchParams.get("group_id") ?? "";
 
-  useEffect(() => {
+  const [prevProps, setPrevProps] = useState({ data, summary });
+  if (prevProps.data !== data || prevProps.summary !== summary) {
+    setPrevProps({ data, summary });
     setGroupsState(data ?? []);
     setSummaryState(summary);
-  }, [data, summary]);
+  }
 
   useEffect(() => {
     if (acceptTokenFromUrl) {
@@ -82,23 +85,30 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   }, []);
 
   useEffect(() => {
-    if (user?.data?.id) {
-      void fetchPendingInvitations();
-    }
-  }, [fetchPendingInvitations, user?.data?.id]);
+    if (!userId) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchPendingInvitations();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPendingInvitations, userId]);
 
   const refreshGroups = useCallback(async () => {
-    if (!user?.data?.id) return;
+    if (!userId) return;
     try {
       const res = await get<GroupListResponse>(
-        `/groups/user/${user.data.id}`
+        `/groups/user/${userId}`
       );
       setGroupsState(res.data ?? []);
       setSummaryState(res.summary);
     } catch {
       // keep existing state if refresh fails
     }
-  }, [user?.data?.id]);
+  }, [userId]);
 
   const groups = useMemo(() => groupsState ?? [], [groupsState]);
   const groupById = useMemo(
@@ -117,9 +127,9 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   const getMyRole = useCallback(
     (groupId: string): GroupRole | undefined => {
       const group = groupById.get(groupId);
-      return group ? getUserGroupRole(group, user?.data?.id) : undefined;
+      return group ? getUserGroupRole(group, userId) : undefined;
     },
-    [groupById, user?.data?.id]
+    [groupById, userId]
   );
 
   const isGroupAdmin = useCallback(
