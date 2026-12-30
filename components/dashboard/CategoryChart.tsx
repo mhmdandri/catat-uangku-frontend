@@ -119,7 +119,7 @@ export function CategoryExpenseChart({
         {title}
       </h3>
 
-      <div className="h-60 sm:h-[300px]">
+      <div className="h-60 w-full min-w-0 sm:h-[300px]">
         {isLoading ? (
           <div className="flex h-full items-center justify-center">
             <Skeleton className="h-44 w-44 rounded-full" />
@@ -133,7 +133,12 @@ export function CategoryExpenseChart({
             </p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={height}>
+          <ResponsiveContainer
+            width="100%"
+            height={height}
+            minWidth={0}
+            initialDimension={{ width: 320, height }}
+          >
             <PieChart>
               <Pie
                 data={data}

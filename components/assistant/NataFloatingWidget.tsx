@@ -48,7 +48,7 @@ export function NataFloatingWidget() {
             className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] sm:hidden"
           />
 
-          <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] top-12 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl sm:inset-auto sm:bottom-[calc(10rem)] sm:right-4 sm:top-auto sm:z-50 sm:h-[min(680px,calc(100dvh-7.5rem))] sm:w-[min(410px,calc(100vw-2rem))] sm:rounded-2xl sm:border lg:bottom-24 lg:right-6">
+          <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] top-12 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl sm:inset-auto sm:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:right-4 sm:top-auto sm:z-50 sm:h-[min(540px,calc(100dvh-9.5rem))] sm:w-[min(410px,calc(100vw-2rem))] sm:rounded-2xl sm:border lg:bottom-[5.75rem] lg:right-6 lg:h-[min(540px,calc(100dvh-8.5rem))]">
             <div className="min-h-0 flex-1">
               <NataAssistantChat
                 compact
@@ -78,23 +78,23 @@ export function NataFloatingWidget() {
         </>
       )}
 
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={toggleWidget}
-          aria-label="Buka Nata AI"
-          className={`fixed right-4 z-50 flex h-13 w-13 items-center justify-center overflow-hidden rounded-full border-[3px] border-emerald-500 bg-card shadow-lg transition hover:scale-105 active:scale-95 ${mobileBottomClass} ${isFabMenuOpen ? "hidden lg:flex" : ""} lg:bottom-6 lg:right-6 lg:h-14 lg:w-14`}
-        >
-          <NataBuddyAvatar
-            config={buddyConfig}
-            mood={fabVisual.mood}
-            aiState={aiState}
-            reaction={fabVisual.reaction}
-            idleMicro={fabVisual.idleMicro}
-            tight
-          />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={toggleWidget}
+        aria-label={isOpen ? "Tutup Nata AI" : "Buka Nata AI"}
+        aria-expanded={isOpen}
+        title={isOpen ? "Tutup Nata AI" : "Buka Nata AI"}
+        className={`fixed right-4 z-50 flex h-13 w-13 items-center justify-center overflow-hidden rounded-full border-[3px] border-emerald-500 bg-card shadow-lg transition hover:scale-105 active:scale-95 ${mobileBottomClass} ${isOpen || isFabMenuOpen ? "hidden lg:flex" : ""} ${isOpen ? "ring-4 ring-emerald-500/25" : ""} lg:bottom-6 lg:right-6 lg:h-14 lg:w-14`}
+      >
+        <NataBuddyAvatar
+          config={buddyConfig}
+          mood={fabVisual.mood}
+          aiState={aiState}
+          reaction={fabVisual.reaction}
+          idleMicro={fabVisual.idleMicro}
+          tight
+        />
+      </button>
     </>
   );
 }

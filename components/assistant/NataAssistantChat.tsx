@@ -266,7 +266,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 shrink-0">
+      <div
+        className={`flex items-center justify-between gap-3 border-b border-border bg-card py-3 shrink-0 ${
+          compact ? "px-4" : "px-4 sm:px-6"
+        }`}
+      >
         <div className="flex items-center gap-3 min-w-0">
           <div
             className={`h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 bg-background transition-colors duration-300 ${avatarRingClass}`}
@@ -306,7 +310,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+      <div
+        className={`flex-1 overflow-y-auto py-4 space-y-4 ${
+          compact ? "px-4" : "px-4 sm:px-6"
+        }`}
+      >
         {messages.map((msg, msgIndex) => {
           const isUser = msg.role === "user";
           const isLatestMessage = msgIndex === messages.length - 1;
@@ -465,7 +473,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
             prompts={starterPrompts ?? FALLBACK_STARTER_PROMPTS}
             onSelect={fillComposer}
             ariaLabel={`Saran pertanyaan untuk ${buddyConfig.name}`}
-            className="px-4 pb-2"
+            className={compact ? "px-4 pb-2" : "px-4 pb-2 sm:px-6"}
           />
         )}
 
@@ -526,7 +534,9 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       {/* Composer */}
       <form
         onSubmit={handleSubmit}
-        className="flex items-end gap-2 border-t border-border bg-card p-3 shrink-0"
+        className={`flex items-end gap-2 border-t border-border bg-card shrink-0 ${
+          compact ? "p-3" : "p-3 sm:px-6 sm:py-3.5"
+        }`}
       >
         <input
           ref={fileInputRef}

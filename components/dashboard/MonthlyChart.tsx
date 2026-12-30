@@ -57,7 +57,7 @@ export function MonthlyFinanceChart({
       <h3 className="mb-3 sm:mb-4 text-base sm:text-lg text-foreground">
         {title}
       </h3>
-      <div className="h-60 sm:h-[300px]">
+      <div className="h-60 w-full min-w-0 sm:h-[300px]">
         {isLoading ? (
           <div className="flex h-full flex-col justify-end gap-3 pt-4">
             <div className="flex flex-1 items-end gap-4 px-2">
@@ -82,7 +82,12 @@ export function MonthlyFinanceChart({
             </p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            minWidth={0}
+            initialDimension={{ width: 320, height: 240 }}
+          >
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <XAxis dataKey="month" tick={axisStyle} />
               <YAxis
