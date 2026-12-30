@@ -93,21 +93,12 @@ export function SplitBillsPage() {
     }
   }, [userId, filter]);
 
-  if (!isUserLoading && !userId && loading) {
-    setLoading(false);
-  }
-
   useEffect(() => {
-    if (isUserLoading || !userId) return;
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
+    if (!isUserLoading && userId) {
+      queueMicrotask(() => {
         void fetchAll();
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+      });
+    }
   }, [fetchAll, isUserLoading, userId]);
 
   async function handleCopyShareMessage(bill: SplitBill, share: SplitBillShare) {
@@ -212,7 +203,7 @@ export function SplitBillsPage() {
       </div>
 
       {/* Bill List */}
-      {loading ? (
+      {(!isUserLoading && !userId ? false : loading) ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Memuat daftar split bill...
         </div>

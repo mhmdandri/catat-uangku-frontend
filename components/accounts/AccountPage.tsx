@@ -76,24 +76,10 @@ const AccountPage: React.FC = () => {
     is_active: true,
   });
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
-  const [prevUserId, setPrevUserId] = useState(userId);
-  if (prevUserId !== userId) {
-    setPrevUserId(userId);
-    if (!userId) {
-      setAccounts([]);
-      setSummaries([]);
-      setFetchError(null);
-      setIsAccountsInitialLoading(false);
-    }
-  }
   useEffect(() => {
+    if (isUserLoading || !userId) return;
     let active = true;
-    if (!userId) {
-      return;
-    }
-    const fetchAccounts = async () => {
-      setIsAccountsInitialLoading(true);
-      setFetchError(null);
+    (async () => {
       try {
         const response = await get<AccountListResponse>(
           `/accounts/user/${userId}`
@@ -109,12 +95,11 @@ const AccountPage: React.FC = () => {
       } finally {
         if (active) setIsAccountsInitialLoading(false);
       }
-    };
-    void fetchAccounts();
+    })();
     return () => {
       active = false;
     };
-  }, [userId, dataVersion]);
+  }, [dataVersion, isUserLoading, userId]);
   const loadTransactionsForAccount = useCallback(
     async (accountId: string) => {
       if (
@@ -158,23 +143,16 @@ const AccountPage: React.FC = () => {
     if (!selectedAccountId) return;
     if (!accounts.some((account) => account.id === selectedAccountId)) return;
     if (
-      !shouldFetchTransactions(
+      shouldFetchTransactions(
         selectedAccountId,
         transactionsByAccount,
         transactionsLoading
       )
     ) {
-      return;
-    }
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
+      queueMicrotask(() => {
         void loadTransactionsForAccount(selectedAccountId);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+      });
+    }
   }, [
     accounts,
     selectedAccountId,
@@ -230,7 +208,6 @@ const AccountPage: React.FC = () => {
     [formData, userId, closeModal, isAccountMutating, defaultCurrency]
   );
   const refreshAccountsData = async () => {
-    const userId = user?.data.id;
     if (!userId) return;
     try {
       const response = await get<AccountListResponse>(
@@ -323,7 +300,9 @@ const AccountPage: React.FC = () => {
       setIsAccountMutating(false);
     }
   };
-  const isPageLoading = isUserLoading || isAccountsInitialLoading;
+  const noUser = !isUserLoading && !userId;
+  const isPageLoading =
+    isUserLoading || (noUser ? false : isAccountsInitialLoading);
   const { openModal } = useModalStore();
   return (
     <>

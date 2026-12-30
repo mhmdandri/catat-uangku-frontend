@@ -49,9 +49,11 @@ const AddCategoryModal = ({
   const [icon, setIcon] = useState(DEFAULT_ICON);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [prevOpenSync, setPrevOpenSync] = useState({ open, defaultType });
-  if (prevOpenSync.open !== open || prevOpenSync.defaultType !== defaultType) {
-    setPrevOpenSync({ open, defaultType });
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevDefaultType, setPrevDefaultType] = useState(defaultType);
+  if (open !== prevOpen || (open && defaultType !== prevDefaultType)) {
+    setPrevOpen(open);
+    setPrevDefaultType(defaultType);
     if (open) {
       setName("");
       setType(defaultType);

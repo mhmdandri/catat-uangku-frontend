@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ChangeEvent,
   type ClipboardEvent,
   type FormEvent,
@@ -24,67 +23,23 @@ import {
 } from "lucide-react";
 import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
 import { toastError } from "@/lib/toast";
+import {
+  EMOTION_AVATAR_RING_CLASS,
+  EMOTION_STATUS_LABEL,
+  EMOTION_STATUS_TEXT_CLASS,
+  mapAssistantEmotionToAvatar,
+} from "@/lib/assistantEmotion";
 import { NataBuddyAvatar } from "@/components/buddy/NataBuddyAvatar";
 import { TransactionApprovalCard } from "@/components/assistant/TransactionApprovalCard";
 import { TransferApprovalCard } from "@/components/assistant/TransferApprovalCard";
+import { SuggestionChips } from "@/components/assistant/SuggestionChips";
 import { useUser } from "@/components/providers/UserProvider";
 import { useBuddyStore } from "@/store/useBuddyStore";
-import { useAssistantStore } from "@/store/useAssistantStore";
+import {
+  FALLBACK_STARTER_PROMPTS,
+  useAssistantStore,
+} from "@/store/useAssistantStore";
 
-import type { BuddyAIEmotion } from "@/lib/types/assistant";
-import type { BuddyIdleMicroId, BuddyMoodId, BuddyReactionId } from "@/lib/types/buddy";
-
-function mapEmotionToAvatar(
-  emotion: BuddyAIEmotion | undefined,
-  fallbackMood: BuddyMoodId
-): { mood: BuddyMoodId; reaction: BuddyReactionId; idleMicro: BuddyIdleMicroId } {
-  switch (emotion) {
-    case "happy":
-      return { mood: "happy", reaction: null, idleMicro: "sparkle-eyes" };
-    case "empathetic":
-      return { mood: "worried", reaction: null, idleMicro: "tilt" };
-    case "cautious":
-      return { mood: "alert", reaction: null, idleMicro: null };
-    case "confused":
-      return { mood: fallbackMood, reaction: "confused", idleMicro: null };
-    case "balanced":
-      return { mood: "balanced", reaction: null, idleMicro: null };
-    default:
-      return { mood: fallbackMood, reaction: null, idleMicro: null };
-  }
-}
-
-const EMOTION_STATUS_LABEL: Record<BuddyAIEmotion, string> = {
-  happy: "Ikut senang!",
-  balanced: "Asisten keuanganmu",
-  empathetic: "Turut prihatin, semangat ya",
-  cautious: "Yuk sedikit rem pelan-pelan",
-  confused: "Belum yakin maksudmu",
-};
-
-const QUICK_PROMPTS = [
-  "Pengeluaran paling besar bulan ini apa?",
-  "Catat pengeluaran ",
-  "Ringkasan arus kas bulan ini dong",
-  "Cek saldo semua rekening saya",
-];
-
-function subscribeOnlineStatus(callback: () => void) {
-  window.addEventListener("online", callback);
-  window.addEventListener("offline", callback);
-  return () => {
-    window.removeEventListener("online", callback);
-    window.removeEventListener("offline", callback);
-  };
-}
-
-function getOnlineSnapshot() {
-  return navigator.onLine;
-}
-
-function getServerOnlineSnapshot() {
-  return true;
-}
 
 type Props = {
   compact?: boolean;
@@ -102,6 +57,8 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const sendMessage = useAssistantStore((s) => s.sendMessage);
   const finishStreaming = useAssistantStore((s) => s.finishStreaming);
   const clearMessages = useAssistantStore((s) => s.clearMessages);
+  const starterPrompts = useAssistantStore((s) => s.starterPrompts);
+  const loadStarterPrompts = useAssistantStore((s) => s.loadStarterPrompts);
 
   const [input, setInput] = useState("");
   const [pendingReceipt, setPendingReceipt] = useState<{
@@ -112,15 +69,25 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
   const [scanMenuOpen, setScanMenuOpen] = useState(false);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
-  const isOnline = useSyncExternalStore(
-    subscribeOnlineStatus,
-    getOnlineSnapshot,
-    getServerOnlineSnapshot
-  );
+  const [isOnline, setIsOnline] = useState(true);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setIsOnline(navigator.onLine);
+    });
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!scanMenuOpen && !lightboxImageUrl) return;
@@ -147,20 +114,37 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
+  useEffect(() => {
+    if (messages.length > 1) return;
+    queueMicrotask(() => {
+      void loadStarterPrompts();
+    });
+  }, [loadStarterPrompts, messages.length]);
+
   const latestMessage = messages[messages.length - 1];
   const latestAssistantEmotion =
     latestMessage?.role === "assistant" && !latestMessage.isError
       ? latestMessage.emotion
       : undefined;
-  const headerVisual = mapEmotionToAvatar(latestAssistantEmotion, buddyMood);
+  const headerVisual = mapAssistantEmotionToAvatar(
+    latestAssistantEmotion,
+    buddyMood
+  );
+  const isPreparingReply = aiState === "thinking" || aiState === "searching";
   const headerReaction =
-    !aiState && latestMessage?.role === "assistant"
+    !isPreparingReply && !isScanningOcr && latestMessage?.role === "assistant"
       ? latestMessage.isError
         ? "confused"
         : latestMessage.action && latestMessage.cardStatus === "pending"
           ? "income"
           : headerVisual.reaction
       : null;
+  const avatarRingClass = latestAssistantEmotion
+    ? EMOTION_AVATAR_RING_CLASS[latestAssistantEmotion]
+    : "border-emerald-500/70";
+  const statusTextClass = latestAssistantEmotion
+    ? EMOTION_STATUS_TEXT_CLASS[latestAssistantEmotion]
+    : "text-muted-foreground";
 
   const statusLabel =
     isScanningOcr || aiState === "searching"
@@ -221,6 +205,19 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     }
   }
 
+  function fillComposer(prompt: string) {
+    if (isLoading || isScanningOcr) return;
+    // Quick prompts only prefill the composer; user must press Send/Enter.
+    setInput(prompt);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      const end = prompt.length;
+      el.setSelectionRange(end, end);
+    });
+  }
+
   async function dispatchComposer() {
     if (isLoading || isScanningOcr) return;
     const note = input.trim();
@@ -269,19 +266,17 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {/* Header */}
-      <div
-        className={`flex items-center justify-between gap-3 border-b border-border bg-card py-3 shrink-0 ${
-          compact ? "px-4" : "px-4 sm:px-6"
-        }`}
-      >
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-emerald-500/70 bg-background">
+          <div
+            className={`h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 bg-background transition-colors duration-300 ${avatarRingClass}`}
+          >
             <NataBuddyAvatar
               config={buddyConfig}
-              mood={aiState || isScanningOcr ? buddyMood : headerVisual.mood}
+              mood={isPreparingReply || isScanningOcr ? buddyMood : headerVisual.mood}
               aiState={isScanningOcr ? "searching" : aiState}
               reaction={headerReaction}
-              idleMicro={!aiState && !isScanningOcr ? headerVisual.idleMicro : null}
+              idleMicro={!isScanningOcr && !isPreparingReply ? headerVisual.idleMicro : null}
               tight
             />
           </div>
@@ -292,7 +287,9 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
               </p>
               <Sparkles className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
             </div>
-            <p className="truncate text-xs text-muted-foreground">{statusLabel}</p>
+            <p className={`truncate text-xs transition-colors duration-300 ${statusTextClass}`}>
+              {statusLabel}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -309,13 +306,10 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       </div>
 
       {/* Messages */}
-      <div
-        className={`flex-1 overflow-y-auto py-4 space-y-4 ${
-          compact ? "px-4" : "px-4 sm:px-6"
-        }`}
-      >
-        {messages.map((msg) => {
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        {messages.map((msg, msgIndex) => {
           const isUser = msg.role === "user";
+          const isLatestMessage = msgIndex === messages.length - 1;
           const msgActions =
             msg.actions && msg.actions.length > 0
               ? msg.actions
@@ -323,7 +317,26 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                 ? [msg.action]
                 : [];
           const showCards = !isUser && !msg.isStreaming && msgActions.length > 0;
-          const showQuickLink = !isUser && !msg.isStreaming && Boolean(msg.quickLink);
+          const quickLinkCandidates =
+            !isUser && !msg.isStreaming
+              ? [
+                  ...(msg.quickLink ? [msg.quickLink] : []),
+                  ...(msg.quickLinks ?? []),
+                ]
+              : [];
+          const visibleQuickLinks = quickLinkCandidates.filter(
+            (link, idx, arr) =>
+              arr.findIndex((other) => other.href === link.href) === idx
+          );
+          const showFollowUp =
+            !isUser &&
+            isLatestMessage &&
+            !msg.isStreaming &&
+            !msg.isError &&
+            !isLoading &&
+            !pendingReceipt &&
+            !isScanningOcr &&
+            Boolean(msg.suggestedPrompts?.length);
 
           return (
             <div
@@ -371,18 +384,21 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                   )}
                 </div>
 
-                {showQuickLink && msg.quickLink && (
-                  <div className="mt-2">
-                    <Link
-                      href={msg.quickLink.href}
-                      onClick={() => {
-                        if (compact) useAssistantStore.getState().setWidgetOpen(false);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20"
-                    >
-                      {msg.quickLink.label}
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Link>
+                {visibleQuickLinks.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {visibleQuickLinks.map((link) => (
+                      <Link
+                        key={`${link.href}-${link.label}`}
+                        href={link.href}
+                        onClick={() => {
+                          if (compact) useAssistantStore.getState().setWidgetOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+                      >
+                        {link.label}
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    ))}
                   </div>
                 )}
 
@@ -408,6 +424,15 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                       />
                     );
                   })}
+
+                {showFollowUp && (
+                  <SuggestionChips
+                    prompts={msg.suggestedPrompts ?? []}
+                    onSelect={fillComposer}
+                    ariaLabel={`Saran lanjutan dari ${buddyConfig.name}`}
+                    className="mt-2"
+                  />
+                )}
               </div>
             </div>
           );
@@ -431,28 +456,18 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
         <div ref={endRef} />
       </div>
 
-      {/* Quick Prompts */}
-      {messages.length <= 1 && !pendingReceipt && !isScanningOcr && (
-        <div
-          className={`flex flex-wrap gap-1.5 pb-2 ${
-            compact ? "px-4" : "px-4 sm:px-6"
-          }`}
-        >
-          {QUICK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              onClick={() => {
-                setInput(prompt);
-                inputRef.current?.focus();
-              }}
-              className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-emerald-500/50 hover:text-foreground"
-            >
-              {prompt.trim() === "Catat pengeluaran" ? "Catat pengeluaran..." : prompt}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Starter suggestion chips */}
+      {messages.length <= 1 &&
+        !pendingReceipt &&
+        !isScanningOcr &&
+        !isLoading && (
+          <SuggestionChips
+            prompts={starterPrompts ?? FALLBACK_STARTER_PROMPTS}
+            onSelect={fillComposer}
+            ariaLabel={`Saran pertanyaan untuk ${buddyConfig.name}`}
+            className="px-4 pb-2"
+          />
+        )}
 
       {/* Subtle Reading Progress */}
       {isScanningOcr && ocrProgress && (
@@ -511,9 +526,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       {/* Composer */}
       <form
         onSubmit={handleSubmit}
-        className={`flex items-end gap-2 border-t border-border bg-card shrink-0 ${
-          compact ? "p-3" : "p-3 sm:px-6 sm:py-3.5"
-        }`}
+        className="flex items-end gap-2 border-t border-border bg-card p-3 shrink-0"
       >
         <input
           ref={fileInputRef}

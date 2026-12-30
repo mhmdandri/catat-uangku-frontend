@@ -6,6 +6,7 @@ import HeaderCards from "./HeaderCard";
 import type { Scope } from "@/lib/types/account";
 import {
   Transaction,
+  TransactionInitialFilters,
   TransactionListResponse,
   TransactionPagination,
   TransactionSummary,
@@ -30,6 +31,7 @@ const TRANSACTION_PAGE_SIZE = 10;
 
 interface TransactionPageProps {
   initialUserId?: string;
+  initialFilters?: TransactionInitialFilters;
   data: Transaction[];
   summary?: TransactionSummary;
   pagination?: TransactionPagination;
@@ -43,6 +45,7 @@ type DateRange = {
 
 export default function TransactionPage({
   initialUserId,
+  initialFilters,
   data,
   summary,
   pagination,
@@ -51,9 +54,21 @@ export default function TransactionPage({
   const { isOpen, closeModal, openModal } = useModalStore();
   const { user, isLoading: isUserLoading } = useUser();
   const activeUserId = user?.data.id ?? initialUserId;
-  const [filterType, setFilterType] = useState<"all" | TransactionType>("all");
-  const [filterScope, setFilterScope] = useState<"all" | Scope>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const initialFilterType: "all" | TransactionType =
+    initialFilters?.type ?? "all";
+  const initialFilterScope: "all" | Scope = initialFilters?.scope ?? "all";
+  const initialSearchQuery = initialFilters?.search ?? "";
+  const initialDateRange: DateRange = {
+    ...(initialFilters?.range?.start
+      ? { start: initialFilters.range.start }
+      : {}),
+    ...(initialFilters?.range?.end ? { end: initialFilters.range.end } : {}),
+  };
+  const [filterType, setFilterType] =
+    useState<"all" | TransactionType>(initialFilterType);
+  const [filterScope, setFilterScope] =
+    useState<"all" | Scope>(initialFilterScope);
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showModalDelete, setShowModalDelete] = useState(false);
   const [selectedTransactionId, setSelectedTransactionId] = useState<
@@ -76,7 +91,7 @@ export default function TransactionPage({
         total_pages: data.length > 0 ? 1 : 0,
       }
   );
-  const [dateRange, setDateRange] = useState<DateRange>({});
+  const [dateRange, setDateRange] = useState<DateRange>(initialDateRange);
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
   const [draftFilterScope, setDraftFilterScope] = useState<"all" | Scope>("all");
@@ -85,7 +100,7 @@ export default function TransactionPage({
   const [isTransactionMutating, setIsTransactionMutating] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
-  const lastSubmittedSearchRef = useRef("");
+  const lastSubmittedSearchRef = useRef(initialSearchQuery.trim());
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const txQueryRef = useRef<{
     dateRange: DateRange;
@@ -94,26 +109,28 @@ export default function TransactionPage({
     filterScope: "all" | Scope;
     searchQuery: string;
   }>({
-    dateRange: {},
+    dateRange: initialDateRange,
     page: pagination?.page ?? 1,
-    filterType: "all",
-    filterScope: "all",
-    searchQuery: "",
+    filterType: initialFilterType,
+    filterScope: initialFilterScope,
+    searchQuery: initialSearchQuery,
   });
 
-  const [prevServerProps, setPrevServerProps] = useState({
-    data,
-    summary,
-    initialPeriod,
-    pagination,
-  });
+  const [prevData, setPrevData] = useState(data);
+  const [prevSummary, setPrevSummary] = useState(summary);
+  const [prevPagination, setPrevPagination] = useState(pagination);
+  const [prevInitialPeriod, setPrevInitialPeriod] = useState(initialPeriod);
+
   if (
-    prevServerProps.data !== data ||
-    prevServerProps.summary !== summary ||
-    prevServerProps.initialPeriod !== initialPeriod ||
-    prevServerProps.pagination !== pagination
+    data !== prevData ||
+    summary !== prevSummary ||
+    pagination !== prevPagination ||
+    initialPeriod !== prevInitialPeriod
   ) {
-    setPrevServerProps({ data, summary, initialPeriod, pagination });
+    setPrevData(data);
+    setPrevSummary(summary);
+    setPrevPagination(pagination);
+    setPrevInitialPeriod(initialPeriod);
     setTransactions(data);
     setSummaryState(summary ?? null);
     setPeriodState(initialPeriod ?? null);
@@ -333,15 +350,9 @@ export default function TransactionPage({
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
   useEffect(() => {
     if (dataVersion === 0 || !activeUserId) return;
-    let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        void fetchTransactions();
-      }
+      void fetchTransactions();
     });
-    return () => {
-      cancelled = true;
-    };
   }, [activeUserId, dataVersion, fetchTransactions]);
 
   const openFilterModal = useCallback(() => {

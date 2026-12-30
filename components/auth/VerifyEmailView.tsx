@@ -26,40 +26,31 @@ const VerifyEmailView: React.FC = () => {
   const [status, setStatus] = useState<VerifyStatus>(
     token ? "verifying" : "missing"
   );
-  const [prevToken, setPrevToken] = useState(token);
   const [message, setMessage] = useState("");
   const [resendEmail, setResendEmail] = useState("");
   const [isResending, setIsResending] = useState(false);
   const [resendSent, setResendSent] = useState(false);
   const verifiedOnceRef = useRef(false);
 
-  if (prevToken !== token) {
-    setPrevToken(token);
-    setStatus(token ? "verifying" : "missing");
-  }
-
   useEffect(() => {
-    if (!token) {
-      return;
-    }
+    if (!token) return;
     if (verifiedOnceRef.current) return;
     verifiedOnceRef.current = true;
 
-    let cancelled = false;
-
-    post<{ message: string }, { token: string }>("/auth/verify-email", {
-      token,
-    })
-      .then((res) => {
-        if (cancelled) return;
+    (async () => {
+      await Promise.resolve();
+      setStatus("verifying");
+      try {
+        const res = await post<{ message: string }, { token: string }>(
+          "/auth/verify-email",
+          { token }
+        );
         setStatus("success");
         setMessage(
           res?.message || "Email Anda berhasil diverifikasi. Silakan masuk."
         );
         toastSuccess("Email berhasil diverifikasi");
-      })
-      .catch((error) => {
-        if (cancelled) return;
+      } catch (error) {
         const friendly = getFriendlyErrorMessage(error, {
           context: "auth-verify-email",
           fallback:
@@ -67,12 +58,11 @@ const VerifyEmailView: React.FC = () => {
         });
         setStatus("error");
         setMessage(friendly);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      }
+    })();
   }, [token]);
+
+  const effectiveStatus: VerifyStatus = token ? status : "missing";
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,7 +100,7 @@ const VerifyEmailView: React.FC = () => {
             <BackLink />
             <BrandHeader />
 
-            {status === "verifying" && (
+            {effectiveStatus === "verifying" && (
               <div className="rounded-xl border border-border bg-card p-6 text-center">
                 <div className="mb-4 flex justify-center">
                   <div className="rounded-full bg-emerald-500/10 p-3">
@@ -127,7 +117,7 @@ const VerifyEmailView: React.FC = () => {
               </div>
             )}
 
-            {status === "success" && (
+            {effectiveStatus === "success" && (
               <div className="rounded-xl border border-border bg-card p-6 text-center">
                 <div className="mb-4 flex justify-center">
                   <div className="rounded-full bg-emerald-500/10 p-3">

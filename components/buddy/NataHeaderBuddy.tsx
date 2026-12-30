@@ -99,9 +99,10 @@ export function NataHeaderBuddy() {
 
   const effectiveMood: BuddyMoodId = nightSleep ? "sleepy" : mood;
 
-  const [prevMoodSync, setPrevMoodSync] = useState({ mood, moodMessage });
-  if (prevMoodSync.mood !== mood || prevMoodSync.moodMessage !== moodMessage) {
-    setPrevMoodSync({ mood, moodMessage });
+  const [prevMoodKey, setPrevMoodKey] = useState(`${mood}|${moodMessage}`);
+  const moodKey = `${mood}|${moodMessage}`;
+  if (moodKey !== prevMoodKey) {
+    setPrevMoodKey(moodKey);
     setAutoMessage(null);
   }
 

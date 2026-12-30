@@ -52,6 +52,7 @@ const PRESET_OPTIONS: Array<{
 
 export default function ReportsPage() {
   const { user, setUser, isLoading: isUserLoading } = useUser();
+  const userId = user?.data?.id;
 
   const [reportData, setReportData] = useState<FinancialReportData | null>(
     null,
@@ -73,8 +74,6 @@ export default function ReportsPage() {
   );
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const hasLoadedInitialRef = useRef(false);
-
-  const userId = user?.data?.id;
 
   const fetchReport = useCallback(
     async (
@@ -147,23 +146,13 @@ export default function ReportsPage() {
     [isUserLoading, userId],
   );
 
-  if (!isUserLoading && !userId && isLoading) {
-    setIsLoading(false);
-  }
-
   useEffect(() => {
     if (isUserLoading || !userId) return;
     if (hasLoadedInitialRef.current) return;
     hasLoadedInitialRef.current = true;
-    let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        void fetchReport({ preset: "this_period", range: {} }, true);
-      }
+      void fetchReport({ preset: "this_period", range: {} }, true);
     });
-    return () => {
-      cancelled = true;
-    };
   }, [fetchReport, isUserLoading, userId]);
 
   const reloadCurrentReport = useCallback(
@@ -178,15 +167,9 @@ export default function ReportsPage() {
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
   useEffect(() => {
     if (dataVersion === 0 || isUserLoading || !userId) return;
-    let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        void reloadCurrentReport();
-      }
+      void reloadCurrentReport();
     });
-    return () => {
-      cancelled = true;
-    };
   }, [dataVersion, isUserLoading, reloadCurrentReport, userId]);
 
   const handleSelectPreset = (preset: Exclude<PeriodPreset, "custom">) => {
@@ -338,7 +321,9 @@ export default function ReportsPage() {
     }
   };
 
-  const showSkeleton = isUserLoading || (isLoading && !reportData);
+  const noUser = !isUserLoading && !userId;
+  const showSkeleton =
+    isUserLoading || ((noUser ? false : isLoading) && !reportData);
   const activeStartDay =
     activePeriod?.start_day ??
     (effectiveScope === "personal"

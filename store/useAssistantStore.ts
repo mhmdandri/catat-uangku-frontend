@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { post } from "@/lib/axios";
+import { get, post } from "@/lib/axios";
 import type {
   ApprovalCardStatus,
   AssistantChatApiResponse,
   AssistantMessage,
+  AssistantSuggestionsResponse,
+  BuddyAIEmotion,
   BuddyAIState,
+  QuickLink,
 } from "@/lib/types/assistant";
 
 interface AssistantStoreState {
@@ -14,6 +17,8 @@ interface AssistantStoreState {
   messages: AssistantMessage[];
   isLoading: boolean;
   aiState: BuddyAIState;
+  lastEmotion: BuddyAIEmotion | null;
+  starterPrompts: string[] | null;
   setWidgetOpen: (open: boolean) => void;
   setFabMenuOpen: (open: boolean) => void;
   toggleWidget: () => void;
@@ -28,6 +33,28 @@ interface AssistantStoreState {
     cardIndex?: number
   ) => void;
   clearMessages: () => void;
+  loadStarterPrompts: () => Promise<void>;
+}
+
+export const FALLBACK_STARTER_PROMPTS = [
+  "Cek saldo semua rekening saya",
+  "Pengeluaran terbesar bulan ini apa?",
+  "Bandingkan periode ini dengan sebelumnya",
+  "Catat pengeluaran ",
+];
+
+function normalizePrompts(raw: unknown, limit: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const text = item.trimStart();
+    if (!text.trim()) continue;
+    if (result.includes(text)) continue;
+    result.push(text);
+    if (result.length >= limit) break;
+  }
+  return result;
 }
 
 const WELCOME_MESSAGE: AssistantMessage = {
@@ -39,6 +66,24 @@ const WELCOME_MESSAGE: AssistantMessage = {
 };
 
 let streamingTimer: ReturnType<typeof setInterval> | null = null;
+let starterPromptsRequest: Promise<string[]> | null = null;
+
+function requestStarterPrompts(): Promise<string[]> {
+  if (!starterPromptsRequest) {
+    starterPromptsRequest = get<AssistantSuggestionsResponse>(
+      "/assistant/suggestions"
+    )
+      .then((res) => {
+        const prompts = normalizePrompts(res?.data?.prompts, 4);
+        return prompts.length > 0 ? prompts : FALLBACK_STARTER_PROMPTS;
+      })
+      .catch(() => FALLBACK_STARTER_PROMPTS)
+      .finally(() => {
+        starterPromptsRequest = null;
+      });
+  }
+  return starterPromptsRequest;
+}
 
 function stopStreamingTimer() {
   if (streamingTimer) {
@@ -59,6 +104,8 @@ export const useAssistantStore = create<AssistantStoreState>()(
   messages: [WELCOME_MESSAGE],
   isLoading: false,
   aiState: null,
+  lastEmotion: null,
+  starterPrompts: null,
 
   setWidgetOpen: (open) => set({ isWidgetOpen: open }),
   setFabMenuOpen: (open) => set({ isFabMenuOpen: open }),
@@ -98,6 +145,14 @@ export const useAssistantStore = create<AssistantStoreState>()(
     }));
   },
 
+  loadStarterPrompts: async () => {
+    if (get().starterPrompts !== null) return;
+    const prompts = await requestStarterPrompts();
+    if (get().starterPrompts === null) {
+      set({ starterPrompts: prompts });
+    }
+  },
+
   clearMessages: () => {
     stopStreamingTimer();
     get().messages.forEach((m) => {
@@ -109,6 +164,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
       messages: [{ ...WELCOME_MESSAGE, id: makeId("nata-welcome"), createdAt: Date.now() }],
       isLoading: false,
       aiState: null,
+      lastEmotion: null,
     });
   },
 
@@ -167,6 +223,21 @@ export const useAssistantStore = create<AssistantStoreState>()(
             ? [action]
             : [];
       const quickLink = response?.data?.quick_link ?? null;
+      const rawQuickLinks = response?.data?.quick_links;
+      const quickLinks: QuickLink[] = Array.isArray(rawQuickLinks)
+        ? rawQuickLinks.filter(
+            (link): link is QuickLink =>
+              Boolean(link) &&
+              typeof link.label === "string" &&
+              typeof link.href === "string" &&
+              link.label.trim().length > 0 &&
+              link.href.startsWith("/")
+          )
+        : [];
+      const suggestedPrompts = normalizePrompts(
+        response?.data?.suggested_prompts,
+        3
+      );
       const cardStatuses: Record<number, ApprovalCardStatus> = {};
       actions.forEach((_, idx) => {
         cardStatuses[idx] = "pending";
@@ -185,6 +256,9 @@ export const useAssistantStore = create<AssistantStoreState>()(
         cardStatus: actions.length > 0 ? "pending" : undefined,
         cardStatuses: actions.length > 0 ? cardStatuses : undefined,
         quickLink,
+        quickLinks: quickLinks.length > 0 ? quickLinks : undefined,
+        suggestedPrompts:
+          suggestedPrompts.length > 0 ? suggestedPrompts : undefined,
         createdAt: Date.now(),
       };
 
@@ -192,6 +266,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
         messages: [...state.messages, assistantMsg],
         isLoading: false,
         aiState: "typing",
+        lastEmotion: emotion,
       }));
 
       // Fake streaming (typewriter effect)
@@ -239,6 +314,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
       set((state) => ({
         isLoading: false,
         aiState: null,
+        lastEmotion: "confused",
         messages: [
           ...state.messages,
           {
@@ -269,6 +345,10 @@ export const useAssistantStore = create<AssistantStoreState>()(
         if (!state) return;
         state.isLoading = false;
         state.aiState = null;
+        const lastAssistant = [...state.messages]
+          .reverse()
+          .find((m) => m.role === "assistant" && !m.isError && m.emotion);
+        state.lastEmotion = lastAssistant?.emotion ?? null;
       },
     }
   )

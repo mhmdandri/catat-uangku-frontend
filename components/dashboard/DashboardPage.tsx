@@ -80,24 +80,17 @@ export default function DashboardPage() {
 
   const dataVersion = useDataSyncStore((s) => s.dataVersion);
 
-  if (!isUserLoading && !userId && isSummaryLoading) {
-    setIsSummaryLoading(false);
-  }
-
   useEffect(() => {
-    if (isUserLoading || !userId) return;
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
+    if (!isUserLoading && userId) {
+      queueMicrotask(() => {
         void fetchDashboardSummary();
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchDashboardSummary, isUserLoading, userId, dataVersion]);
+      });
+    }
+  }, [dataVersion, fetchDashboardSummary, isUserLoading, userId]);
 
-  const isLoading = isUserLoading || (isSummaryLoading && !summary);
+  const noUser = !isUserLoading && !userId;
+  const isLoading =
+    isUserLoading || ((noUser ? false : isSummaryLoading) && !summary);
 
   const primaryAccountSummary = summary?.accounts_summary?.[0];
   const totalBalance = primaryAccountSummary?.totalBalance ?? 0;

@@ -79,13 +79,13 @@ const EditTransaction = ({
   const [isAccountsLoading, setIsAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const { user, isLoading: isUserLoading } = useUser();
-  const currentUserId = user?.data.id;
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [transactionType, setTransactionType] =
-    useState<TransactionType>("expense");
+  const [transactionType, setTransactionType] = useState<TransactionType>(
+    transaction?.type ?? "expense"
+  );
   const [selectedCategory, setSelectedCategory] = useState<
     Category | undefined
-  >();
+  >(() => (transaction ? buildFallbackCategory(transaction) : undefined));
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
     null
@@ -109,60 +109,36 @@ const EditTransaction = ({
   const activeScope = transaction?.scope ?? formData.scope;
   const activeGroupId = transaction?.group_id ?? groupId;
 
-  const fetchCategories = useCallback(async () => {
-    setIsCategoriesLoading(true);
-    setCategoriesError(null);
-    try {
-      const qs =
-        activeScope === "group" && activeGroupId
-          ? `?group_id=${encodeURIComponent(activeGroupId)}`
-          : "";
-      const res = await get<{ data: Category[] }>(`/categories${qs}`);
-      setCategories(res.data ?? []);
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error("[EditTransaction] Failed to fetch categories:", error.message);
-      }
-      setCategories([]);
-      setCategoriesError("Gagal memuat kategori");
-    } finally {
-      setIsCategoriesLoading(false);
-    }
+  const requestCategories = useCallback(() => {
+    const qs =
+      activeScope === "group" && activeGroupId
+        ? `?group_id=${encodeURIComponent(activeGroupId)}`
+        : "";
+    return get<{ data: Category[] }>(`/categories${qs}`);
   }, [activeGroupId, activeScope]);
 
-  const fetchAccounts = useCallback(async () => {
-    if (isUserLoading) {
-      setAccountsError(null);
-      setIsAccountsLoading(true);
-      return;
-    }
-    if (!currentUserId) {
-      setAccounts([]);
-      setAccountsError("Pengguna tidak ditemukan");
-      setIsAccountsLoading(false);
-      return;
-    }
+  const userId = user?.data.id;
+  const [reloadCategoriesKey, setReloadCategoriesKey] = useState(0);
+  const [reloadAccountsKey, setReloadAccountsKey] = useState(0);
+
+  const retryCategories = useCallback(() => {
+    setIsCategoriesLoading(true);
+    setCategoriesError(null);
+    setReloadCategoriesKey((key) => key + 1);
+  }, []);
+
+  const retryAccounts = useCallback(() => {
     setIsAccountsLoading(true);
     setAccountsError(null);
-    try {
-      const res = await get<AccountListResponse>(
-        `/accounts/user/${currentUserId}`
-      );
-      setAccounts(res.data ?? []);
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error("[EditTransaction] Failed to fetch accounts:", error.message);
-      }
-      setAccounts([]);
-      setAccountsError("Gagal memuat akun");
-    } finally {
-      setIsAccountsLoading(false);
-    }
-  }, [currentUserId, isUserLoading]);
+    setReloadAccountsKey((key) => key + 1);
+  }, []);
 
-  const [prevSync, setPrevSync] = useState({ open, transaction });
-  if (prevSync.open !== open || prevSync.transaction !== transaction) {
-    setPrevSync({ open, transaction });
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevTransaction, setPrevTransaction] = useState(transaction);
+
+  if (open !== prevOpen || (open && transaction !== prevTransaction)) {
+    setPrevOpen(open);
+    setPrevTransaction(transaction);
     if (open) {
       if (!transaction) {
         setFormData(buildInitialForm());
@@ -175,6 +151,10 @@ const EditTransaction = ({
         setSelectedCategory(buildFallbackCategory(transaction));
         setGroupId(transaction.group_id ?? null);
       }
+      setIsCategoriesLoading(true);
+      setCategoriesError(null);
+      setIsAccountsLoading(true);
+      setAccountsError(null);
     } else {
       setShowAddCategory(false);
       setCategoryToDelete(null);
@@ -182,29 +162,68 @@ const EditTransaction = ({
     }
   }
 
-  const firstScopedAccountId = scopedAccounts[0]?.id ?? "";
   if (
     open &&
-    firstScopedAccountId &&
+    scopedAccounts.length > 0 &&
     (!formData.account ||
       !scopedAccounts.some((acc) => acc.id === formData.account))
   ) {
-    setFormData((prev) => ({ ...prev, account: firstScopedAccountId }));
+    setFormData((prev) => ({ ...prev, account: scopedAccounts[0].id }));
   }
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
-        void fetchCategories();
-        void fetchAccounts();
+    (async () => {
+      try {
+        const res = await requestCategories();
+        if (cancelled) return;
+        setCategories(res.data ?? []);
+      } catch (error) {
+        if (cancelled) return;
+        if (axios.isAxiosError(error)) {
+          console.error(
+            "[EditTransaction] Failed to fetch categories:",
+            error.message
+          );
+        }
+        setCategories([]);
+        setCategoriesError("Gagal memuat kategori");
+      } finally {
+        if (!cancelled) setIsCategoriesLoading(false);
       }
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, [fetchAccounts, fetchCategories, open]);
+  }, [open, reloadCategoriesKey, requestCategories]);
+
+  useEffect(() => {
+    if (!open || isUserLoading || !userId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await get<AccountListResponse>(`/accounts/user/${userId}`);
+        if (cancelled) return;
+        setAccounts(res.data ?? []);
+      } catch (error) {
+        if (cancelled) return;
+        if (axios.isAxiosError(error)) {
+          console.error(
+            "[EditTransaction] Failed to fetch accounts:",
+            error.message
+          );
+        }
+        setAccounts([]);
+        setAccountsError("Gagal memuat akun");
+      } finally {
+        if (!cancelled) setIsAccountsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isUserLoading, open, reloadAccountsKey, userId]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -235,6 +254,8 @@ const EditTransaction = ({
     },
     []
   );
+
+  const currentUserId = user?.data.id;
 
   const checkCanDeleteCategory = useCallback(
     (category: Category) =>
@@ -294,15 +315,22 @@ const EditTransaction = ({
     ]
   );
 
-  const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;
+  const noUser = !isUserLoading && !userId;
+  const effectiveAccountsError =
+    accountsError ?? (noUser ? "Pengguna tidak ditemukan" : null);
+  const effectiveAccountsLoading = noUser ? false : isAccountsLoading;
+  const isInitialDataLoading = effectiveAccountsLoading || isCategoriesLoading;
   const isFormBlocked =
     isInitialDataLoading ||
     isSubmitting ||
-    !!accountsError ||
+    !!effectiveAccountsError ||
     !!categoriesError ||
     !transaction;
   const isAccountFieldDisabled =
-    isAccountsLoading || !!accountsError || isSubmitting || !scopedAccounts.length;
+    effectiveAccountsLoading ||
+    !!effectiveAccountsError ||
+    isSubmitting ||
+    !scopedAccounts.length;
 
   const renderFetchError = (message: string, onRetry: () => void) => (
     <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
@@ -341,7 +369,7 @@ const EditTransaction = ({
       );
     }
     if (categoriesError) {
-      return renderFetchError(categoriesError, fetchCategories);
+      return renderFetchError(categoriesError, retryCategories);
     }
     return (
       <CategoryPicker
@@ -493,12 +521,12 @@ const EditTransaction = ({
                       </TabsList>
                       <TabsContent value="expense" className="my-2 space-y-3">
                         <ExpenseForm
-                          isAccountsLoading={isAccountsLoading}
-                          accountsError={accountsError}
+                          isAccountsLoading={effectiveAccountsLoading}
+                          accountsError={effectiveAccountsError}
                           isAccountFieldDisabled={isAccountFieldDisabled}
                           formData={formData}
                           isSubmitting={isSubmitting}
-                          fetchAccounts={fetchAccounts}
+                          fetchAccounts={retryAccounts}
                           handleInputChange={handleInputChange}
                           renderCategoryContent={renderCategoryContent}
                           accounts={scopedAccounts}
@@ -508,12 +536,12 @@ const EditTransaction = ({
                       <TabsContent value="income" className="my-2 space-y-3">
                         <IncomeForm
                           accounts={scopedAccounts}
-                          isAccountsLoading={isAccountsLoading}
-                          accountsError={accountsError}
+                          isAccountsLoading={effectiveAccountsLoading}
+                          accountsError={effectiveAccountsError}
                           isAccountFieldDisabled={isAccountFieldDisabled}
                           formData={formData}
                           isSubmitting={isSubmitting}
-                          fetchAccounts={fetchAccounts}
+                          fetchAccounts={retryAccounts}
                           handleInputChange={handleInputChange}
                           renderCategoryContent={renderCategoryContent}
                           renderFetchError={renderFetchError}

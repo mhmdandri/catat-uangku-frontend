@@ -100,13 +100,13 @@ const TransferForm: React.FC<TransferFormProps> = ({
   defaultToAccountId,
 }) => {
   const { user, isLoading: isUserLoading } = useUser();
-  const userId = user?.data.id;
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
 
-  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(isOpen);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -118,6 +118,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(getTodayDateInput);
+  const userId = user?.data.id;
 
   const resetForm = useCallback(() => {
     setFromAccountId(defaultFromAccountId ?? "");
@@ -129,76 +130,63 @@ const TransferForm: React.FC<TransferFormProps> = ({
     setSubmitError(null);
   }, [defaultFromAccountId, defaultToAccountId]);
 
-  const fetchFormData = useCallback(async () => {
-    if (isUserLoading) return;
-    if (!userId) {
-      setLoadError("Pengguna tidak ditemukan");
-      return;
-    }
-
-    setIsLoadingData(true);
-    setLoadError(null);
-    try {
-      const [accRes, catRes, grpRes] = await Promise.all([
-        get<AccountListResponse>(`/accounts/user/${userId}`),
-        get<{ data: Category[] }>("/categories").catch(() => ({
-          data: [] as Category[],
-        })),
-        get<GroupListResponse>(`/groups/user/${userId}`).catch(() => ({
-          data: [] as Group[],
-        })),
-      ]);
-
-      const activeAccounts = (accRes.data ?? []).filter((acc) => acc.is_active);
-      setAccounts(activeAccounts);
-      setCategories(catRes.data ?? []);
-      setGroups(grpRes.data ?? []);
-    } catch (error) {
-      setLoadError(
-        getFriendlyErrorMessage(error, {
-          context: "transfer",
-          fallback: "Gagal memuat data rekening dan kategori. Silakan coba lagi.",
-        })
-      );
-    } finally {
-      setIsLoadingData(false);
-    }
-  }, [isUserLoading, userId]);
-
-  const [prevOpenSync, setPrevOpenSync] = useState({
-    isOpen,
-    defaultFromAccountId,
-    defaultToAccountId,
-  });
-  if (
-    prevOpenSync.isOpen !== isOpen ||
-    prevOpenSync.defaultFromAccountId !== defaultFromAccountId ||
-    prevOpenSync.defaultToAccountId !== defaultToAccountId
-  ) {
-    setPrevOpenSync({ isOpen, defaultFromAccountId, defaultToAccountId });
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
-      setFromAccountId(defaultFromAccountId ?? "");
-      setToAccountId(defaultToAccountId ?? "");
-      setTitle("");
-      setAmount("");
-      setDescription("");
-      setDate(getTodayDateInput());
-      setSubmitError(null);
+      resetForm();
+      setIsLoadingData(true);
+      setLoadError(null);
     }
   }
 
+  const retryFetch = useCallback(() => {
+    setIsLoadingData(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isUserLoading || !userId) return;
     let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
-        void fetchFormData();
+    (async () => {
+      try {
+        const [accRes, catRes, grpRes] = await Promise.all([
+          get<AccountListResponse>(`/accounts/user/${userId}`),
+          get<{ data: Category[] }>("/categories").catch(() => ({
+            data: [] as Category[],
+          })),
+          get<GroupListResponse>(`/groups/user/${userId}`).catch(() => ({
+            data: [] as Group[],
+          })),
+        ]);
+        if (cancelled) return;
+        const activeAccounts = (accRes.data ?? []).filter(
+          (acc) => acc.is_active
+        );
+        setAccounts(activeAccounts);
+        setCategories(catRes.data ?? []);
+        setGroups(grpRes.data ?? []);
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError(
+          getFriendlyErrorMessage(error, {
+            context: "transfer",
+            fallback:
+              "Gagal memuat data rekening dan kategori. Silakan coba lagi.",
+          })
+        );
+      } finally {
+        if (!cancelled) setIsLoadingData(false);
       }
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, [isOpen, fetchFormData]);
+  }, [isOpen, isUserLoading, reloadKey, userId]);
+
+  const effectiveLoadError =
+    loadError ?? (!isUserLoading && !userId ? "Pengguna tidak ditemukan" : null);
 
   const groupNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -227,11 +215,11 @@ const TransferForm: React.FC<TransferFormProps> = ({
     () =>
       findDefaultTransferCategory(
         categories,
-        user?.data.id,
+        userId,
         fromAccount,
         toAccount
       ),
-    [categories, fromAccount, toAccount, user?.data.id]
+    [categories, fromAccount, toAccount, userId]
   );
 
   const formatAccountOptionLabel = useCallback(
@@ -370,14 +358,14 @@ const TransferForm: React.FC<TransferFormProps> = ({
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-20 w-full" />
               </div>
-            ) : loadError ? (
+            ) : effectiveLoadError ? (
               <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-sm text-red-600 dark:text-red-400">
-                <p>{loadError}</p>
+                <p>{effectiveLoadError}</p>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void fetchFormData()}
+                  onClick={retryFetch}
                   className="mt-3"
                 >
                   Coba lagi
@@ -545,7 +533,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
             <Button
               type="submit"
               disabled={
-                isSubmitting || isLoadingData || !!loadError || !hasEnoughAccounts
+                isSubmitting || isLoadingData || !!effectiveLoadError || !hasEnoughAccounts
               }
               className="w-full sm:w-auto bg-emerald-600 text-white hover:bg-emerald-700"
             >

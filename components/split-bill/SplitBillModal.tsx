@@ -58,7 +58,11 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
     new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" })
   );
 
-  const [participants, setParticipants] = useState<ParticipantDraft[]>([]);
+  const [participants, setParticipants] = useState<ParticipantDraft[]>(() =>
+    isOpen
+      ? [{ key: "payer", name: payerName, user_email: "", is_payer: true }]
+      : []
+  );
   const [newParticipantName, setNewParticipantName] = useState("");
 
   const [items, setItems] = useState<ItemDraft[]>([]);
@@ -76,9 +80,11 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [prevOpenSync, setPrevOpenSync] = useState({ isOpen, payerName });
-  if (prevOpenSync.isOpen !== isOpen || prevOpenSync.payerName !== payerName) {
-    setPrevOpenSync({ isOpen, payerName });
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [prevPayerName, setPrevPayerName] = useState(payerName);
+  if (isOpen !== prevIsOpen || (isOpen && payerName !== prevPayerName)) {
+    setPrevIsOpen(isOpen);
+    setPrevPayerName(payerName);
     if (isOpen) {
       setParticipants([
         { key: "payer", name: payerName, user_email: "", is_payer: true },

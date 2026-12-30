@@ -269,14 +269,14 @@ export default function ProfileBuddyTab() {
   const savedConfig = useBuddyStore((s) => s.config);
   const setStoreConfig = useBuddyStore((s) => s.setConfig);
 
-  const [prevSavedConfig, setPrevSavedConfig] = useState(savedConfig);
   const [draft, setDraft] = useState<BuddyConfig>(savedConfig);
   const [previewMood, setPreviewMood] = useState<BuddyMoodId>("happy");
   const [previewReaction, setPreviewReaction] = useState<BuddyReactionId>(null);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [saving, setSaving] = useState(false);
 
-  if (prevSavedConfig !== savedConfig) {
+  const [prevSavedConfig, setPrevSavedConfig] = useState(savedConfig);
+  if (savedConfig !== prevSavedConfig) {
     setPrevSavedConfig(savedConfig);
     setDraft(savedConfig);
   }

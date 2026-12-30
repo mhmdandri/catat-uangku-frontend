@@ -165,17 +165,8 @@ function AcceptTokenForm({
     };
   }, [parsed.token, pendingInvitations]);
 
-  const previewKey = `${parsed.token}:${effectiveGroupId ?? ""}`;
-  const [prevPreviewKey, setPrevPreviewKey] = useState(previewKey);
-  if (prevPreviewKey !== previewKey) {
-    setPrevPreviewKey(previewKey);
-    if (!parsed.token || parsed.token.length < 8) {
-      setFetchedPreview(null);
-      setIsPreviewLoading(false);
-    } else {
-      setIsPreviewLoading(true);
-    }
-  }
+  const isTokenQueryValid = parsed.token.length >= 8;
+  const previewLoading = isTokenQueryValid && isPreviewLoading;
 
   useEffect(() => {
     const token = parsed.token;
@@ -242,7 +233,7 @@ function AcceptTokenForm({
   const canAccept =
     Boolean(parsed.token) &&
     !isLoading &&
-    !isPreviewLoading &&
+    !previewLoading &&
     !previewError &&
     !inactiveMessage;
 
@@ -250,7 +241,7 @@ function AcceptTokenForm({
     Boolean(onDecline) &&
     Boolean(parsed.token) &&
     !isLoading &&
-    !isPreviewLoading &&
+    !previewLoading &&
     !previewError &&
     !inactiveMessage;
 
@@ -294,7 +285,11 @@ function AcceptTokenForm({
           <Input
             id="invitation-token-input"
             value={tokenInput}
-            onChange={(e) => setTokenInput(e.target.value)}
+            onChange={(e) => {
+              const nextValue = e.target.value;
+              setTokenInput(nextValue);
+              setIsPreviewLoading(parseTokenInput(nextValue).token.length >= 8);
+            }}
             placeholder="Tempel link undangan atau token UUID..."
             disabled={isLoading}
             required
@@ -305,7 +300,7 @@ function AcceptTokenForm({
         </div>
       )}
 
-      {isPreviewLoading && !preview && (
+      {previewLoading && !preview && (
         <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />

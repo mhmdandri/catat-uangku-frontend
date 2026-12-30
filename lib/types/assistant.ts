@@ -55,6 +55,8 @@ export type AssistantMessage = {
   cardStatus?: ApprovalCardStatus;
   cardStatuses?: Record<number, ApprovalCardStatus>;
   quickLink?: QuickLink | null;
+  quickLinks?: QuickLink[];
+  suggestedPrompts?: string[];
   createdAt: number;
   isError?: boolean;
 };
@@ -66,7 +68,15 @@ export type AssistantChatApiResponse = {
     action?: AssistantAction | null;
     actions?: AssistantAction[];
     quick_link?: QuickLink | null;
+    quick_links?: QuickLink[];
     used_tools?: string[];
+    suggested_prompts?: string[];
+  };
+};
+
+export type AssistantSuggestionsResponse = {
+  data: {
+    prompts: string[];
   };
 };
 

@@ -4,6 +4,16 @@ import type { CategoryExpensePoint } from "./dashboard";
 import type { PeriodInfo } from "../periodHelpers";
 export type TransactionType = "income" | "expense";
 
+export type TransactionInitialFilters = {
+  search?: string;
+  type?: "all" | TransactionType;
+  scope?: "all" | Scope;
+  range?: {
+    start?: string;
+    end?: string;
+  };
+};
+
 export type TransactionLine = {
   id: string;
   transaction_id: string;

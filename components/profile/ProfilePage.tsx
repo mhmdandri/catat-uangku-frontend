@@ -49,26 +49,13 @@ const ProfilePage = () => {
     (state) => state.toggles.balanceVisibility
   );
   const setToggle = useToggleStore((state) => state.setToggle);
-  const [prevUser, setPrevUser] = useState(user);
-  const [profileFormData, setProfileFormData] = useState<ProfileUpdatePayload>(
-    () =>
-      user
-        ? {
-            first_name: user.userProfile.firstName || user.data.name || "",
-            last_name: user.userProfile.lastName || "",
-            phone: user.userProfile.phone || "",
-            address: user.userProfile.address || "",
-            bio: user.userProfile.bio || "",
-            birthdate: "",
-          }
-        : {
-            first_name: "",
-            last_name: "",
-            phone: "",
-            address: "",
-            bio: "",
-          }
-  );
+  const [profileFormData, setProfileFormData] = useState<ProfileUpdatePayload>({
+    first_name: "",
+    last_name: "",
+    phone: "",
+    address: "",
+    bio: "",
+  });
   const mapProfileToUserProfile = (
     profile: Profile | null | undefined,
     fallbackName: string,
@@ -83,7 +70,8 @@ const ProfilePage = () => {
     periodStartDay: profile?.period_start_day ?? fallbackPeriodStartDay ?? 1,
     buddyConfig: profile?.buddy_config ?? "",
   });
-  if (prevUser !== user) {
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
     setPrevUser(user);
     if (!user) {
       setProfileFormData({
@@ -308,12 +296,11 @@ const ProfilePage = () => {
     }
   };
 
-  const searchParamsKey = `${searchParams.get("edit") ?? ""}:${searchParams.get("tab") ?? ""}`;
-  const [prevSearchParamsKey, setPrevSearchParamsKey] = useState<string | null>(
+  const [prevSearchParams, setPrevSearchParams] = useState<typeof searchParams | null>(
     null
   );
-  if (prevSearchParamsKey !== searchParamsKey) {
-    setPrevSearchParamsKey(searchParamsKey);
+  if (searchParams !== prevSearchParams) {
+    setPrevSearchParams(searchParams);
     if (searchParams.get("edit") === "true") {
       setActiveTab("profile");
       setIsEditingProfile(true);

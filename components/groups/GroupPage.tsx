@@ -60,9 +60,11 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
   const acceptTokenFromUrl = searchParams.get("accept_token") ?? "";
   const acceptGroupFromUrl = searchParams.get("group_id") ?? "";
 
-  const [prevProps, setPrevProps] = useState({ data, summary });
-  if (prevProps.data !== data || prevProps.summary !== summary) {
-    setPrevProps({ data, summary });
+  const [prevData, setPrevData] = useState(data);
+  const [prevSummary, setPrevSummary] = useState(summary);
+  if (data !== prevData || summary !== prevSummary) {
+    setPrevData(data);
+    setPrevSummary(summary);
     setGroupsState(data ?? []);
     setSummaryState(summary);
   }
@@ -86,23 +88,15 @@ export default function GroupsPage({ data, summary }: GroupPageProps) {
 
   useEffect(() => {
     if (!userId) return;
-    let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        void fetchPendingInvitations();
-      }
+      void fetchPendingInvitations();
     });
-    return () => {
-      cancelled = true;
-    };
   }, [fetchPendingInvitations, userId]);
 
   const refreshGroups = useCallback(async () => {
     if (!userId) return;
     try {
-      const res = await get<GroupListResponse>(
-        `/groups/user/${userId}`
-      );
+      const res = await get<GroupListResponse>(`/groups/user/${userId}`);
       setGroupsState(res.data ?? []);
       setSummaryState(res.summary);
     } catch {

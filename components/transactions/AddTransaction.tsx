@@ -70,7 +70,6 @@ const AddTransaction = ({
   const [isAccountsLoading, setIsAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const { user, isLoading: isUserLoading } = useUser();
-  const currentUserId = user?.data.id;
   const transactionModalType = useModalStore(
     (state) => state.modalData.transaction?.type
   );
@@ -87,6 +86,7 @@ const AddTransaction = ({
   );
   const [isDeletingCategory, setIsDeletingCategory] = useState(false);
   const [formData, setFormData] = useState(() => createInitialForm(scope));
+  const userId = user?.data.id;
   const scopedAccounts = useMemo(() => {
     if (scope === "group") {
       if (!groupId) return [];
@@ -96,109 +96,128 @@ const AddTransaction = ({
     }
     return accounts.filter((account) => account.scope === "personal");
   }, [accounts, groupId, scope]);
+  const noUser = !isUserLoading && !userId;
   const scopedAccountsError =
     accountsError ??
-    (scope === "group" && !groupId ? "Group tidak ditemukan" : null);
+    (noUser
+      ? "Pengguna tidak ditemukan"
+      : scope === "group" && !groupId
+        ? "Group tidak ditemukan"
+        : null);
 
-  const fetchCategories = useCallback(async () => {
-    setIsCategoriesLoading(true);
-    setCategoriesError(null);
-    try {
-      const qs =
-        scope === "group" && groupId
-          ? `?group_id=${encodeURIComponent(groupId)}`
-          : "";
-      const res = await get<{ data: Category[] }>(`/categories${qs}`);
-      setCategories(res.data ?? []);
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error("[AddTransaction] Failed to fetch categories:", error.message);
-      }
-      setCategories([]);
-      setCategoriesError("Gagal memuat kategori");
-    } finally {
-      setIsCategoriesLoading(false);
-    }
+  const requestCategories = useCallback(() => {
+    const qs =
+      scope === "group" && groupId
+        ? `?group_id=${encodeURIComponent(groupId)}`
+        : "";
+    return get<{ data: Category[] }>(`/categories${qs}`);
   }, [groupId, scope]);
 
-  const fetchAccounts = useCallback(async () => {
-    if (isUserLoading) {
-      setAccountsError(null);
-      setIsAccountsLoading(true);
-      return;
-    }
-    if (!currentUserId) {
-      setAccounts([]);
-      setAccountsError("Pengguna tidak ditemukan");
-      setIsAccountsLoading(false);
-      return;
-    }
+  const [reloadCategoriesKey, setReloadCategoriesKey] = useState(0);
+  const [reloadAccountsKey, setReloadAccountsKey] = useState(0);
+
+  const retryCategories = useCallback(() => {
+    setIsCategoriesLoading(true);
+    setCategoriesError(null);
+    setReloadCategoriesKey((key) => key + 1);
+  }, []);
+
+  const retryAccounts = useCallback(() => {
     setIsAccountsLoading(true);
     setAccountsError(null);
-    try {
-      const res = await get<AccountListResponse>(
-        `/accounts/user/${currentUserId}`
-      );
-      setAccounts(res.data ?? []);
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        console.error("[AddTransaction] Failed to fetch accounts:", error.message);
-      }
-      setAccounts([]);
-      setAccountsError("Gagal memuat akun");
-    } finally {
-      setIsAccountsLoading(false);
-    }
-  }, [currentUserId, isUserLoading]);
+    setReloadAccountsKey((key) => key + 1);
+  }, []);
 
-  const [prevOpenSync, setPrevOpenSync] = useState({
-    open,
-    scope,
-    transactionModalType,
-  });
-  if (
-    prevOpenSync.open !== open ||
-    prevOpenSync.scope !== scope ||
-    prevOpenSync.transactionModalType !== transactionModalType
-  ) {
-    setPrevOpenSync({ open, scope, transactionModalType });
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevModalType, setPrevModalType] = useState(transactionModalType);
+  const initialType =
+    transactionModalType === "income" || transactionModalType === "expense"
+      ? transactionModalType
+      : "expense";
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
       setFormData((prev) => ({ ...prev, scope }));
-      const initialType =
-        transactionModalType === "income" || transactionModalType === "expense"
-          ? transactionModalType
-          : "expense";
       setTransactionType(initialType);
       setSelectedCategory(undefined);
+      setIsCategoriesLoading(true);
+      setCategoriesError(null);
+      setIsAccountsLoading(true);
+      setAccountsError(null);
+      setPrevModalType(transactionModalType);
     } else {
       setShowAddCategory(false);
       setCategoryToDelete(null);
       setIsDeletingCategory(false);
     }
+  } else if (open && transactionModalType !== prevModalType) {
+    setPrevModalType(transactionModalType);
+    setTransactionType(initialType);
+    setSelectedCategory(undefined);
   }
 
-  const firstScopedAccountId = scopedAccounts[0]?.id ?? "";
   if (
-    firstScopedAccountId &&
+    scopedAccounts.length > 0 &&
     (!formData.account ||
       !scopedAccounts.some((acc) => acc.id === formData.account))
   ) {
-    setFormData((prev) => ({ ...prev, account: firstScopedAccountId }));
+    setFormData((prev) => ({ ...prev, account: scopedAccounts[0].id }));
   }
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
-        void fetchCategories();
-        void fetchAccounts();
+    (async () => {
+      try {
+        const res = await requestCategories();
+        if (cancelled) return;
+        setCategories(res.data ?? []);
+      } catch (error) {
+        if (cancelled) return;
+        if (axios.isAxiosError(error)) {
+          console.error(
+            "[AddTransaction] Failed to fetch categories:",
+            error.message
+          );
+        }
+        setCategories([]);
+        setCategoriesError("Gagal memuat kategori");
+      } finally {
+        if (!cancelled) setIsCategoriesLoading(false);
       }
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, [fetchAccounts, fetchCategories, open]);
+  }, [open, reloadCategoriesKey, requestCategories]);
+
+  useEffect(() => {
+    if (!open || isUserLoading || !userId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await get<AccountListResponse>(`/accounts/user/${userId}`);
+        if (cancelled) return;
+        setAccounts(res.data ?? []);
+      } catch (error) {
+        if (cancelled) return;
+        if (axios.isAxiosError(error)) {
+          console.error(
+            "[AddTransaction] Failed to fetch accounts:",
+            error.message
+          );
+        }
+        setAccounts([]);
+        setAccountsError("Gagal memuat akun");
+      } finally {
+        if (!cancelled) setIsAccountsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isUserLoading, open, reloadAccountsKey, userId]);
 
   useEffect(() => {
     if (selectedCategory && setForm) {
@@ -242,6 +261,8 @@ const AddTransaction = ({
     },
     []
   );
+
+  const currentUserId = user?.data.id;
 
   const checkCanDeleteCategory = useCallback(
     (category: Category) =>
@@ -293,7 +314,8 @@ const AddTransaction = ({
     [categories, currentUserId, groupId, scope, transactionType]
   );
 
-  const isInitialDataLoading = isAccountsLoading || isCategoriesLoading;
+  const effectiveAccountsLoading = noUser ? false : isAccountsLoading;
+  const isInitialDataLoading = effectiveAccountsLoading || isCategoriesLoading;
   const isFormBlocked =
     isInitialDataLoading ||
     isSubmitting ||
@@ -301,7 +323,7 @@ const AddTransaction = ({
     !!categoriesError ||
     scopedAccounts.length === 0;
   const isAccountFieldDisabled =
-    isAccountsLoading ||
+    effectiveAccountsLoading ||
     !!scopedAccountsError ||
     isSubmitting ||
     scopedAccounts.length === 0;
@@ -343,7 +365,7 @@ const AddTransaction = ({
       );
     }
     if (categoriesError) {
-      return renderFetchError(categoriesError, fetchCategories);
+      return renderFetchError(categoriesError, retryCategories);
     }
     return (
       <CategoryPicker
@@ -532,12 +554,12 @@ const AddTransaction = ({
                     </TabsList>
                     <TabsContent value="expense" className="my-2 space-y-3">
                       <ExpenseForm
-                        isAccountsLoading={isAccountsLoading}
+                        isAccountsLoading={effectiveAccountsLoading}
                         accountsError={scopedAccountsError}
                         isAccountFieldDisabled={isAccountFieldDisabled}
                         formData={formData}
                         isSubmitting={isSubmitting}
-                        fetchAccounts={fetchAccounts}
+                        fetchAccounts={retryAccounts}
                         handleInputChange={handleInputChange}
                         renderCategoryContent={renderCategoryContent}
                         accounts={scopedAccounts}
@@ -547,12 +569,12 @@ const AddTransaction = ({
                     <TabsContent value="income" className="my-2 space-y-3">
                       <IncomeForm
                         accounts={scopedAccounts}
-                        isAccountsLoading={isAccountsLoading}
+                        isAccountsLoading={effectiveAccountsLoading}
                         accountsError={scopedAccountsError}
                         isAccountFieldDisabled={isAccountFieldDisabled}
                         formData={formData}
                         isSubmitting={isSubmitting}
-                        fetchAccounts={fetchAccounts}
+                        fetchAccounts={retryAccounts}
                         handleInputChange={handleInputChange}
                         renderCategoryContent={renderCategoryContent}
                         renderFetchError={renderFetchError}
