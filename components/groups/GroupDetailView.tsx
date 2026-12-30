@@ -39,6 +39,7 @@ import { AddAccountModal } from "../accounts/AddAccountModal";
 import DialogDelete from "../DialogDelete";
 import { useUser } from "../providers/UserProvider";
 import { useModalStore } from "@/store/useModalStore";
+import { useAssistantStore } from "@/store/useAssistantStore";
 import { useGroupHeaderStore } from "@/store/useGroupHeaderStore";
 import { del, get, post, put } from "@/lib/axios";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -150,6 +151,15 @@ export default function GroupDetailView({ groupId }: Props) {
   const [openAddMember, setOpenAddMember] = useState(false);
   const [openAddAccount, setOpenAddAccount] = useState(false);
   const [openFloatingMenu, setOpenFloatingMenu] = useState(false);
+  const isAssistantWidgetOpen = useAssistantStore((s) => s.isWidgetOpen);
+  const setFabMenuOpen = useAssistantStore((s) => s.setFabMenuOpen);
+
+  useEffect(() => {
+    if (!openFloatingMenu) return;
+    setFabMenuOpen(true);
+    return () => setFabMenuOpen(false);
+  }, [openFloatingMenu, setFabMenuOpen]);
+
   const [accountForm, setAccountForm] = useState<AddAccountFormData>(
     createInitialAccountForm(),
   );
@@ -1119,15 +1129,17 @@ export default function GroupDetailView({ groupId }: Props) {
         </div>
       </div>
 
-      <FloatingActionMenu
-        options={floatingMenuOptions}
-        open={openFloatingMenu}
-        onOpenChange={setOpenFloatingMenu}
-        menuAriaLabel="Menu aksi grup"
-        mainAriaLabel="Menu aksi grup"
-        closeAriaLabel="Tutup menu aksi grup"
-        disabled={isMutating}
-      />
+      {!isAssistantWidgetOpen && (
+        <FloatingActionMenu
+          options={floatingMenuOptions}
+          open={openFloatingMenu}
+          onOpenChange={setOpenFloatingMenu}
+          menuAriaLabel="Menu aksi grup"
+          mainAriaLabel="Menu aksi grup"
+          closeAriaLabel="Tutup menu aksi grup"
+          disabled={isMutating}
+        />
+      )}
     </>
   );
 }
