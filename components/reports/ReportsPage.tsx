@@ -411,6 +411,7 @@ export default function ReportsPage() {
                   variant="outline"
                   onClick={handleExportCsv}
                   disabled={showSkeleton || isRefreshing || !reportData}
+                  data-guide-target="export-csv"
                   className="h-9 w-full justify-center gap-1.5 px-3 text-xs sm:hidden"
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />
@@ -445,6 +446,7 @@ export default function ReportsPage() {
                   variant="outline"
                   onClick={handleExportCsv}
                   disabled={showSkeleton || isRefreshing || !reportData}
+                  data-guide-target="export-csv"
                   className="hidden h-9 shrink-0 gap-1.5 px-3 text-xs sm:inline-flex sm:text-sm"
                 >
                   <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />

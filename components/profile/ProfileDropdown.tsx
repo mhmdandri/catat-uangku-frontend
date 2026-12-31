@@ -68,6 +68,7 @@ export function ProfileDropdown({
         {variant === "icon" ? (
           <button
             className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-border bg-card overflow-hidden disabled:cursor-not-allowed disabled:opacity-60"
+            data-guide-target="profile-menu"
             aria-label="Menu akun"
             disabled={isLoggingOut}
             aria-busy={isLoggingOut}
@@ -77,6 +78,7 @@ export function ProfileDropdown({
         ) : (
           <button
             className="flex w-full items-center gap-3 rounded-lg border border-border bg-gray-50 dark:bg-white/5 p-3 transition hover:bg-gray-100 dark:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+            data-guide-target="profile-menu"
             aria-label="Menu akun"
             disabled={isLoggingOut}
             aria-busy={isLoggingOut}
@@ -97,7 +99,11 @@ export function ProfileDropdown({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild disabled={isLoggingOut}>
-          <Link href="/dashboard/profile" className="flex items-center gap-2">
+          <Link
+            href="/dashboard/profile"
+            data-guide-target="profile-link"
+            className="flex items-center gap-2"
+          >
             <User2 className="h-4 w-4" />
             <span>Profile</span>
           </Link>

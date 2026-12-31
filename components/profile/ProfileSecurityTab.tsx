@@ -16,6 +16,7 @@ const ProfileSecurityTab: React.FC<Props> = ({ onOpenChangePassword }) => {
           </div>
           <button
             onClick={onOpenChangePassword}
+            data-guide-target="profile-change-password"
             className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-white transition hover:bg-emerald-700"
           >
             <Lock className="h-4 w-4" />

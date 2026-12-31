@@ -349,7 +349,10 @@ const TransferForm: React.FC<TransferFormProps> = ({
           onSubmit={handleSubmit}
           className="flex flex-1 min-h-0 flex-col"
         >
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <div
+            data-guide-target="transfer-fields"
+            className="flex-1 overflow-y-auto px-5 py-4 space-y-4"
+          >
             {isLoadingData ? (
               <div className="space-y-4">
                 <Skeleton className="h-10 w-full" />
@@ -532,6 +535,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
             </Button>
             <Button
               type="submit"
+              data-guide-target="transfer-submit"
               disabled={
                 isSubmitting || isLoadingData || !!effectiveLoadError || !hasEnoughAccounts
               }

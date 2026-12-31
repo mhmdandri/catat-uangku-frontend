@@ -60,7 +60,7 @@ function AddGroupForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
+      <div data-guide-target="group-fields" className="space-y-2">
         <label className="text-sm text-muted-foreground">Nama Grup</label>
         <Input
           value={name}
@@ -123,7 +123,7 @@ function AddGroupForm({
         >
           Batal
         </Button>
-        <Button type="submit" disabled={isLoading}>
+        <Button type="submit" data-guide-target="group-save" disabled={isLoading}>
           {isLoading && <LoaderIcon className="h-4 w-4 animate-spin" />}
           {mode === "edit" ? "Simpan Perubahan" : "Buat Grup"}
         </Button>

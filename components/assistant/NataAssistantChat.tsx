@@ -34,6 +34,8 @@ import {
   MAX_SPEECH_RECORDING_MS,
 } from "@/lib/speechToText";
 import { toastError } from "@/lib/toast";
+import { matchGuideFlow } from "@/lib/guideFlows";
+import { useGuideStore } from "@/store/useGuideStore";
 import {
   EMOTION_AVATAR_RING_CLASS,
   EMOTION_STATUS_LABEL,
@@ -102,6 +104,10 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
 
   const { speechStatus, speechProgress, activeSpeechText, speakText, stopSpeech } =
     useSpeechSynthesis();
+  const startGuide = useGuideStore((s) => s.startGuide);
+  const lastTriggeredGuideMessageId = useGuideStore(
+    (s) => s.lastTriggeredMessageId
+  );
 
   const {
     sttSupported,
@@ -237,6 +243,37 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     if (callMode && !callSpeakerEnabled) return;
     void speakText(replyText);
   }, [messages, isLoading, callMode, callSpeakerEnabled, speakText]);
+
+  // Panduan UI sederhana: saat user bertanya "cara ..." ke Nata dan balasan
+  // selesai, sorot elemen aplikasi yang relevan sesuai flow yang cocok.
+  useEffect(() => {
+    if (callMode) return;
+    const latest = messages[messages.length - 1];
+    if (
+      !latest ||
+      latest.role !== "assistant" ||
+      latest.isError ||
+      latest.isStreaming
+    ) {
+      return;
+    }
+    if (lastTriggeredGuideMessageId === latest.id) return;
+    const reply = (latest.fullContent ?? latest.content ?? "").trim();
+    if (!reply) return;
+    let userText = "";
+    for (let i = messages.length - 2; i >= 0; i -= 1) {
+      const candidate = messages[i];
+      if (candidate.role === "user") {
+        userText = (candidate.displayContent ?? candidate.content ?? "").trim();
+        break;
+      }
+    }
+    if (!userText) return;
+    const flowId = matchGuideFlow(userText);
+    if (flowId) {
+      startGuide(flowId, latest.id);
+    }
+  }, [callMode, messages, startGuide, lastTriggeredGuideMessageId]);
 
   useEffect(() => {
     if (messages.length > 1) return;
@@ -909,6 +946,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                         : "Scan struk (Kamera atau File)"
                   }
                   aria-label="Scan struk (Kamera atau File)"
+                  data-guide-target="scan-receipt"
                   aria-expanded={scanMenuOpen}
                   className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     scanMenuOpen
@@ -1020,6 +1058,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                     isVoiceBusy
                   }
                   aria-label="Kirim pesan"
+                  data-guide-target="send-message"
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Send className="h-4 w-4" />

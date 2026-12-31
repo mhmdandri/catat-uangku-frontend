@@ -537,6 +537,7 @@ const AddTransaction = ({
                     <TabsList className="w-full grid grid-cols-2">
                       <TabsTrigger
                         value="expense"
+                        data-guide-target="transaction-tab-expense"
                         className="w-full flex gap-4 items-center self-center"
                         disabled={isSubmitting}
                       >
@@ -545,6 +546,7 @@ const AddTransaction = ({
                       </TabsTrigger>
                       <TabsTrigger
                         value="income"
+                        data-guide-target="transaction-tab-income"
                         className="w-full flex gap-4 items-center self-center"
                         disabled={isSubmitting}
                       >
@@ -552,7 +554,11 @@ const AddTransaction = ({
                         Pemasukan
                       </TabsTrigger>
                     </TabsList>
-                    <TabsContent value="expense" className="my-2 space-y-3">
+                    <TabsContent
+                      value="expense"
+                      data-guide-target="transaction-fields"
+                      className="my-2 space-y-3"
+                    >
                       <ExpenseForm
                         isAccountsLoading={effectiveAccountsLoading}
                         accountsError={scopedAccountsError}
@@ -566,7 +572,11 @@ const AddTransaction = ({
                         renderFetchError={renderFetchError}
                       />
                     </TabsContent>
-                    <TabsContent value="income" className="my-2 space-y-3">
+                    <TabsContent
+                      value="income"
+                      data-guide-target="transaction-fields"
+                      className="my-2 space-y-3"
+                    >
                       <IncomeForm
                         accounts={scopedAccounts}
                         isAccountsLoading={effectiveAccountsLoading}
@@ -588,6 +598,7 @@ const AddTransaction = ({
           <SheetFooter className="flex gap-2 flex-col">
             <Button
               onClick={handleSubmit}
+              data-guide-target="transaction-save"
               className="w-full sm:w-auto"
               disabled={isFormBlocked}
             >

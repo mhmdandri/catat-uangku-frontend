@@ -560,6 +560,7 @@ export default function ProfileBuddyTab() {
 
           <Button
             type="button"
+            data-guide-target="profile-buddy-save"
             disabled={saving || !isDirty}
             onClick={() => void handleSave()}
             className="mt-5 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"

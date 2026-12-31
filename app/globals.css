@@ -190,3 +190,59 @@ html {
   --category-bg: var(--category-dark-bg);
   --category-contrast: var(--category-dark-contrast);
 }
+
+/* Nata guide overlay: animated pointer travels from screen center to target */
+@keyframes nata-guide-pointer-move {
+  0% {
+    left: var(--guide-from-x);
+    top: var(--guide-from-y);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    left: var(--guide-to-x);
+    top: var(--guide-to-y);
+    opacity: 1;
+  }
+}
+
+.nata-guide-pointer {
+  animation: nata-guide-pointer-move 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nata-guide-pointer-bob {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(0, -5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nata-guide-pointer {
+    animation: none;
+    left: var(--guide-to-x);
+    top: var(--guide-to-y);
+    opacity: 1;
+  }
+}
+
+/* Bubble label di samping tombol floating Nata */
+@keyframes nata-fab-bubble-in {
+  0% { opacity: 0; transform: translateX(6px) scale(0.96); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes nata-fab-bubble-out {
+  0% { opacity: 1; visibility: visible; transform: translateX(0) scale(1); }
+  100% { opacity: 0; visibility: hidden; transform: translateX(6px) scale(0.96); }
+}
+.nata-fab-bubble {
+  animation: nata-fab-bubble-in 0.25s ease-out both;
+}
+.nata-fab-bubble-hidden {
+  animation: nata-fab-bubble-out 0.3s ease-in both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nata-fab-bubble,
+  .nata-fab-bubble-hidden { animation: none; }
+  .nata-fab-bubble-hidden { opacity: 0; visibility: hidden; }
+}
