@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { TransferRequest, TransferResponse } from "@/lib/types/transfer";
 
@@ -59,17 +59,48 @@ async function buildCookieHeader() {
     .join("; ");
 }
 
+async function resolveBaseUrl(): Promise<string> {
+  // Di production selalu pakai NEXT_PUBLIC_APP_URL agar tidak terpengaruh
+  // header Host dari request. Di development, ikuti origin request yang
+  // sedang dipakai supaya dev server HTTPS (--experimental-https) atau akses
+  // lewat IP LAN tetap tersambung ke protokol yang benar.
+  if (process.env.NODE_ENV !== "development") return APP_URL;
+
+  const requestHeaders = await headers();
+  const host = (
+    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host")
+  )
+    ?.split(",")[0]
+    ?.trim();
+  if (!host) return APP_URL;
+
+  const forwardedProto = requestHeaders
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  const fallbackProto = APP_ORIGIN
+    ? new URL(APP_ORIGIN).protocol.replace(":", "")
+    : "http";
+  const protocol =
+    forwardedProto === "https" || forwardedProto === "http"
+      ? forwardedProto
+      : fallbackProto;
+  return `${protocol}://${host}`;
+}
+
 async function doFetch(method: HttpMethod, path: string, body?: unknown) {
   const cookieHeader = await buildCookieHeader();
   const targetPath = path.startsWith("/api/")
     ? path
     : `/api${path.startsWith("/") ? path : `/${path}`}`;
+  const baseUrl = await resolveBaseUrl();
+  const origin = new URL(baseUrl).origin;
 
-  return fetch(`${APP_URL}${targetPath}`, {
+  return fetch(`${baseUrl}${targetPath}`, {
     method,
     headers: {
       "Content-Type": "application/json",
-      ...(APP_ORIGIN ? { Origin: APP_ORIGIN } : {}),
+      Origin: origin,
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
