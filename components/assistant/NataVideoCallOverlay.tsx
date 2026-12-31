@@ -142,8 +142,9 @@ export function NataVideoCallOverlay({
   const hasPendingDraft = draftActions.length > 0;
 
   const showUserCaption = isListening || isTranscribing;
-  const shownUserText =
-    isListening && interimTranscript ? interimTranscript : userCaption;
+  // Saat PTT baru dimulai, jangan tampilkan transkrip user sebelumnya;
+  // hanya interim dari sesi yang sedang berjalan (atau placeholder).
+  const shownUserText = isListening ? interimTranscript : "";
 
   // Subtitle sinkron dengan suara, dengan sedikit lead (~8%) agar teks
   // muncul sedikit lebih cepat dari ucapan tanpa terasa mendahului jauh.
