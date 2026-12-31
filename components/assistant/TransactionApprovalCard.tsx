@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2, XCircle, Wallet, Tag, Calendar, FileText } from "lucide-react";
 import { get, post } from "@/lib/axios";
 import { useUser } from "@/components/providers/UserProvider";
@@ -17,6 +17,7 @@ type Props = {
   draft: TransactionDraftAction;
   status: ApprovalCardStatus;
   cardIndex?: number;
+  compact?: boolean;
 };
 
 function formatRupiahInput(raw: string) {
@@ -32,11 +33,12 @@ function formatShortRp(amount: number) {
   return `${value}`;
 }
 
-export function TransactionApprovalCard({
+function TransactionApprovalCardComponent({
   messageId,
   draft,
   status,
   cardIndex = 0,
+  compact = false,
 }: Props) {
   const { user } = useUser();
   const updateCardStatus = useAssistantStore((s) => s.updateCardStatus);
@@ -68,6 +70,41 @@ export function TransactionApprovalCard({
         ? draft.group_id
         : null;
   const isGroup = Boolean(effectiveGroupId);
+
+  const rootClass = compact
+    ? "mt-0 rounded-xl border border-border bg-card p-2.5 shadow-sm"
+    : "mt-2.5 rounded-2xl border border-border bg-card p-3.5 shadow-sm";
+  const headerClass = compact
+    ? "mb-2 flex items-center justify-between gap-2"
+    : "mb-3 flex items-center justify-between gap-2";
+  const badgeClass = compact
+    ? "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+    : "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold";
+  const fieldsClass = compact ? "space-y-1.5 text-xs" : "space-y-2.5 text-xs";
+  const gridClass = compact
+    ? "grid grid-cols-2 gap-1.5"
+    : "grid grid-cols-1 gap-2 sm:grid-cols-2";
+  const labelClass = compact
+    ? "text-[10px] font-medium text-muted-foreground"
+    : "text-[11px] font-medium text-muted-foreground";
+  const iconLabelClass = compact
+    ? "flex items-center gap-1 text-[10px] font-medium text-muted-foreground"
+    : "flex items-center gap-1 text-[11px] font-medium text-muted-foreground";
+  const inputClass = compact
+    ? "w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+    : "w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60";
+  const selectClass = compact
+    ? "w-full min-w-0 rounded-md border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+    : "w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60";
+  const actionsClass = compact
+    ? "mt-2 flex items-center justify-end gap-1.5"
+    : "mt-3 flex items-center justify-end gap-2";
+  const cancelClass = compact
+    ? "rounded-md border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+    : "rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50";
+  const submitClass = compact
+    ? "inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
+    : "inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45";
 
   const personalAccounts = useMemo(
     () => accounts.filter((a) => a.scope !== "group"),
@@ -191,11 +228,11 @@ export function TransactionApprovalCard({
   }
 
   return (
-    <div className="mt-2.5 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className={rootClass}>
+      <div className={headerClass}>
         <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+            className={`${badgeClass} ${
               isIncome
                 ? "bg-emerald-500/15 text-emerald-500"
                 : "bg-rose-500/15 text-rose-500"
@@ -204,7 +241,7 @@ export function TransactionApprovalCard({
             {isIncome ? "Draf Pemasukan" : "Draf Pengeluaran"}
           </span>
           {isGroup && (
-            <span className="inline-flex items-center rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-400">
+            <span className={`${badgeClass} bg-indigo-500/15 text-indigo-400`}>
               Grup{effectiveGroupId === draft.group_id && draft.group_name ? ` · ${draft.group_name}` : ""}
             </span>
           )}
@@ -224,20 +261,20 @@ export function TransactionApprovalCard({
         )}
       </div>
 
-      <div className="space-y-2.5 text-xs">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className={fieldsClass}>
+        <div className={gridClass}>
           <label className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">Judul</span>
+            <span className={labelClass}>Judul</span>
             <input
               type="text"
               value={title}
               disabled={isLocked}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">Nominal (Rp)</span>
+            <span className={labelClass}>Nominal (Rp)</span>
             <input
               type="text"
               inputMode="numeric"
@@ -245,14 +282,14 @@ export function TransactionApprovalCard({
               disabled={isLocked}
               onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
               placeholder="0"
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground tabular-nums outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={`${inputClass} tabular-nums`}
             />
           </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className={gridClass}>
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <Tag className="h-3 w-3" />
               Kategori
             </span>
@@ -260,7 +297,7 @@ export function TransactionApprovalCard({
               value={categoryId}
               disabled={isLocked || loadingOptions}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             >
               <option value="">
                 {loadingOptions ? "Memuat kategori..." : "Pilih kategori"}
@@ -274,7 +311,7 @@ export function TransactionApprovalCard({
           </label>
 
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <Wallet className="h-3 w-3" />
               Rekening {!accountId && status === "pending" && <span className="text-amber-500">*wajib</span>}
             </span>
@@ -282,7 +319,7 @@ export function TransactionApprovalCard({
               value={accountId}
               disabled={isLocked || loadingOptions}
               onChange={(e) => setAccountId(e.target.value)}
-              className={`w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60 ${
+              className={`${selectClass} ${
                 !accountId && status === "pending"
                   ? "border-amber-500/70"
                   : "border-border"
@@ -313,9 +350,9 @@ export function TransactionApprovalCard({
           </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className={gridClass}>
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <Calendar className="h-3 w-3" />
               Tanggal
             </span>
@@ -324,12 +361,12 @@ export function TransactionApprovalCard({
               value={date}
               disabled={isLocked}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             />
           </label>
 
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <FileText className="h-3 w-3" />
               Deskripsi
             </span>
@@ -339,19 +376,19 @@ export function TransactionApprovalCard({
               disabled={isLocked}
               placeholder="Catatan tambahan (opsional)"
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             />
           </label>
         </div>
       </div>
 
       {status === "pending" && (
-        <div className="mt-3 flex items-center justify-end gap-2">
+        <div className={actionsClass}>
           <button
             type="button"
             onClick={handleCancel}
             disabled={submitting}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+            className={cancelClass}
           >
             Batal
           </button>
@@ -359,7 +396,7 @@ export function TransactionApprovalCard({
             type="button"
             onClick={handleApprove}
             disabled={!canSubmit}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
+            className={submitClass}
           >
             {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Setujui & Simpan
@@ -369,3 +406,5 @@ export function TransactionApprovalCard({
     </div>
   );
 }
+
+export const TransactionApprovalCard = memo(TransactionApprovalCardComponent);

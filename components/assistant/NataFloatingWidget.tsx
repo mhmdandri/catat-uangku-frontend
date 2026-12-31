@@ -58,6 +58,7 @@ export function NataFloatingWidget() {
                       href="/dashboard/assistant"
                       onClick={() => setWidgetOpen(false)}
                       title="Buka halaman penuh"
+                      aria-label="Buka halaman penuh"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
@@ -66,6 +67,7 @@ export function NataFloatingWidget() {
                       type="button"
                       onClick={() => setWidgetOpen(false)}
                       title="Tutup chat"
+                      aria-label="Tutup chat"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground"
                     >
                       <X className="h-3.5 w-3.5" />
