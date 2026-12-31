@@ -736,6 +736,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
 
         <form
           onSubmit={handleSubmit}
+          data-nata-composer="true"
           className={`bg-card ${compact ? "px-3 pb-3 pt-2" : "px-3 pb-3 pt-2 sm:px-6 sm:pb-3.5"}`}
         >
           <input
