@@ -37,22 +37,22 @@ Dokumentasi singkat integrasi **Nata AI Assistant** dan **Scan Struk Lokal (`tes
   - `Permissions-Policy` di `next.config.ts` mengizinkan `microphone=(self)` agar browser boleh meminta izin mikrofon.
   - Bahasa diatur lewat `NEXT_PUBLIC_STT_LANGUAGE` (default `id-ID`).
   - Error umum ditangani dengan pesan ramah: izin ditolak (`not-allowed`/`service-not-allowed`), mikrofon tidak ada (`audio-capture`), tidak ada suara (`no-speech`), gangguan layanan (`network`), dan bahasa tidak didukung (`language-not-supported`).
-- **Mode Suara Penuh (STT → Proses AI → TTS Bawaan Browser):**
-  - Toggle **Mode Suara** di header Nata. Saat aktif: klik mikrofon → bicara → transkrip **langsung dikirim** ke AI → balasan final Nata dibacakan otomatis dengan **SpeechSynthesis API bawaan browser** (voice `id-ID` yang tersedia di perangkat, rate default `1`, bisa diubah via `NEXT_PUBLIC_TTS_RATE`/`NEXT_PUBLIC_TTS_VOICE`).
-  - Saat Mode Suara mati: perilaku lama tetap — transkrip hanya masuk ke kolom input untuk diedit, tidak auto-send.
-  - Setiap balasan Nata punya tombol **Dengarkan** untuk memutar ulang; saat Nata bicara muncul indikator dan tombol **Hentikan**. Suara berhenti otomatis saat user mulai merekam/mengirim pesan baru, mereset chat, atau menutup Nata.
+- **Dikte Suara & TTS Bawaan Browser:**
+  - Tombol **mikrofon** di composer melakukan dikte: bicara → transkrip final masuk ke kolom input untuk diedit, tidak auto-send. Batas rekaman 15 detik.
+  - Setiap balasan Nata punya tombol **Dengarkan** untuk membacakan balasan dengan **SpeechSynthesis API bawaan browser** (voice `id-ID` yang tersedia di perangkat, rate default `1`, bisa diubah via `NEXT_PUBLIC_TTS_RATE`/`NEXT_PUBLIC_TTS_VOICE`). Saat Nata bicara muncul indikator dan tombol **Hentikan**.
   - Sebelum dibacakan, teks dibersihkan (markdown/emoji/URL/`&` dibuang) dan nominal seperti `Rp3.002.500` diubah menjadi “tiga juta dua ribu lima ratus rupiah”. Teks dipecah per kalimat agar utterance panjang tidak terpotong (bug Chrome).
   - Tidak ada endpoint TTS server / Edge TTS / dependency `msedge-tts`; tidak ada audio yang dikirim ke backend. Latensi mulai suara hanya bergantung pada voice browser di perangkat.
   - Jika perangkat tidak punya voice bawaan (mis. Chrome desktop Linux tanpa voice speech-dispatcher), Nata menampilkan pesan bahwa suara bawaan browser belum tersedia; pengguna tetap bisa membaca subtitle/mengetik.
-  - Draf transaksi/transfer dari suara tetap berupa kartu persetujuan yang harus dikonfirmasi manual — tidak ada auto-approve finansial.
+  - **Tombol Mode Suara dihapus** (redundan dengan Video Call); alur suara penuh (STT → AI → TTS) dilakukan lewat **Video Call**.
+  - Draf transaksi/transfer dari suara tetap berupa kartu draf yang harus dikonfirmasi manual — tidak ada auto-approve finansial.
 - **Mode Video Call / Panggilan Suara Nata (tanpa kamera, push-to-talk):**
   - Tombol **Video Call** di header Nata membuka overlay layar penuh (portal ke `document.body`) dengan avatar Nata besar, latar gelap, dan **text box/riwayat chat disembunyikan**.
   - Ada efek suara chime pendek saat panggilan dimulai (dua nada naik) dan saat tombol Akhiri ditekan (dua nada turun), memakai Web Audio tanpa aset file (AudioContext bersama; otomatis `resume()` bila suspended di mobile).
   - Saat masuk panggilan, browser diminta izin mikrofon lewat `getUserMedia` (tanpa merekam); bola PTT baru aktif setelah izin diberikan.
   - **Push-to-talk:** user menekan & menahan **bola emerald gradient** untuk bicara (`SpeechRecognition` mode `continuous`), lalu melepaskan untuk mengirim. **Durasi maksimal rekaman di Video Call 60 detik** (dikte di chat biasa tetap 15 detik); timer `0:00 / 1:00` tampil di status saat mendengarkan. Ada feedback **getar (haptic)** dan **nada pendek** saat bola ditekan/dilepas. Tidak ada auto-listen otomatis setelah Nata menjawab; Nata hanya mendengarkan saat bola ditahan (tekan lama). Bola mendukung pointer mouse/touch dan keyboard (Space/Enter).
   - Alur: tahan bola → bicara → lepaskan → transkrip dikirim ke AI → Nata berpikir (animasi `thinking`) → balasan dibacakan TTS bawaan browser (animasi `talking` + reaksi emosi).
-  - **Optimasi latensi:** di mode panggilan, typewriter chat dilewati (`skipTypewriter`) dan TTS mulai langsung memakai `fullContent` begitu respons AI datang; di Mode Suara biasa TTS juga mulai lebih awal tanpa menunggu typewriter selesai.
-  - **Prompt khusus mode suara:** transkrip dari Mode Suara dan Video Call dikirim dengan `voice_mode: true` sehingga backend menambahkan addendum prompt “MODE PANGGILAN SUARA” (balasan lisan singkat, tanpa bullet/markdown/URL, konfirmasi draf singkat, tanya ulang jika transkrip janggal). Chat manual biasa tetap memakai prompt standar (`voice_mode: false`).
+  - **Optimasi latensi:** di mode panggilan, typewriter chat dilewati (`skipTypewriter`) dan TTS mulai langsung memakai `fullContent` begitu respons AI datang.
+  - **Prompt khusus mode suara:** transkrip Video Call dikirim dengan `voice_mode: true` sehingga backend menambahkan addendum prompt “MODE PANGGILAN SUARA” (balasan lisan singkat, tanpa bullet/markdown/URL, konfirmasi draf singkat, tanya ulang jika transkrip janggal). Chat manual biasa tetap memakai prompt standar (`voice_mode: false`).
   - **Optimasi render:** logika suara dipecah ke hook `useSpeechRecognition`, `useSpeechSynthesis`, `useVideoCallFlow`; kartu persetujuan dan item pesan dibungkus `React.memo` (`NataChatMessageItem`).
   - **Subtitle sinkron dengan suara:** teks balasan yang dibersihkan dipecah per kata dan muncul bertahap mengikuti event `onboundary` utterance dengan lead ±8% (sedikit lebih cepat dari ucapan; fallback estimasi waktu bila browser tidak mengirim boundary); setelah suara selesai seluruh teks tampil.
   - Avatar menyesuaikan gerakan: mendengarkan (`sparkle-eyes`, ring berdenyut), berpikir/mengetik (`nata-ai-thinking`/`nata-ai-typing`), bicara (`nata-talking`), dan emosi balasan terakhir.

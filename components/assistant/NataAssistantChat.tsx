@@ -24,7 +24,6 @@ import {
   Square,
   Video,
   Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
@@ -86,7 +85,6 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   } | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
-  const [voiceMode, setVoiceMode] = useState(false);
   const [scanMenuOpen, setScanMenuOpen] = useState(false);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
@@ -94,7 +92,6 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const voiceModeRef = useRef(false);
   const pendingVoiceReplyRef = useRef(false);
 
   const { speechStatus, speechProgress, activeSpeechText, speakText, stopSpeech } =
@@ -351,27 +348,19 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   function deliverVoiceTranscript(text: string) {
     const cleaned = text.replace(/\s+/g, " ").trim();
     if (!cleaned) return;
-    const autoVoiceActive = voiceModeRef.current || callMode;
-    if (autoVoiceActive && !pendingReceipt && !isLoading && !isScanningOcr) {
+    if (callMode && !pendingReceipt && !isLoading && !isScanningOcr) {
       const typed = input.trim();
       const combined = typed ? `${typed} ${cleaned}` : cleaned;
       stopSpeech();
       setInput("");
       pendingVoiceReplyRef.current = true;
       void sendMessage(combined, {
-        skipTypewriter: callMode,
+        skipTypewriter: true,
         voiceMode: true,
       });
       return;
     }
     appendTranscriptToComposer(cleaned);
-  }
-
-  function toggleVoiceMode() {
-    const next = !voiceModeRef.current;
-    voiceModeRef.current = next;
-    setVoiceMode(next);
-    if (!next) stopSpeech();
   }
 
   async function dispatchComposer() {
@@ -699,32 +688,6 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
           <div className="flex items-center gap-2 px-3 pt-2.5 sm:px-6 sm:pt-3">
             <button
               type="button"
-              onClick={toggleVoiceMode}
-              aria-pressed={voiceMode}
-              aria-label={voiceMode ? "Matikan mode suara" : "Aktifkan mode suara"}
-              title={
-                voiceMode
-                  ? "Matikan mode suara"
-                  : "Mode suara: bicara, Nata jawab dengan suara"
-              }
-              className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-medium transition sm:flex-none ${
-                voiceMode
-                  ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-400"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {voiceMode ? (
-                <Volume2 className="h-3.5 w-3.5" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5" />
-              )}
-              <span>Mode Suara</span>
-              {voiceMode && (
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              )}
-            </button>
-            <button
-              type="button"
               onClick={handleEnterVideoCall}
               disabled={
                 isLoading || isScanningOcr || isRecording || isTranscribing
@@ -872,9 +835,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                         ? "Menyelesaikan transkripsi..."
                         : !isOnline
                           ? "Offline — pengenalan suara browser butuh internet"
-                          : voiceMode
-                            ? "Bicara ke Nata — hasil langsung diproses & dibacakan"
-                            : "Bicara ke Nata (pakai pengenalan suara browser)"
+                          : "Bicara ke Nata (pakai pengenalan suara browser)"
                   }
                   aria-label={
                     isRecording
@@ -885,9 +846,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                   className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     isRecording
                       ? "bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
-                      : voiceMode
-                        ? "text-emerald-500 hover:bg-emerald-500/10"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   {isTranscribing ? (
