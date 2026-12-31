@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toastError } from "@/lib/toast";
+import { MAX_CALL_RECORDING_MS } from "@/lib/speechToText";
 
 export type CallMicPermission = "requesting" | "granted" | "denied";
 
@@ -129,7 +130,10 @@ export type UseVideoCallFlowOptions = {
   stopSpeech: () => void;
   cancelRecognition: () => void;
   stopRecognition: () => void;
-  startRecognition: (options?: { continuous?: boolean }) => boolean;
+  startRecognition: (options?: {
+    continuous?: boolean;
+    maxDurationMs?: number;
+  }) => boolean;
 };
 
 export function useVideoCallFlow(options: UseVideoCallFlowOptions) {
@@ -236,7 +240,10 @@ export function useVideoCallFlow(options: UseVideoCallFlowOptions) {
     setCallPttHeld(true);
     triggerHaptic(18);
     if (callSpeakerEnabledRef.current) playPttTone("start");
-    const started = startRecognition({ continuous: true });
+    const started = startRecognition({
+      continuous: true,
+      maxDurationMs: MAX_CALL_RECORDING_MS,
+    });
     if (!started) {
       callPttHeldRef.current = false;
       setCallPttHeld(false);

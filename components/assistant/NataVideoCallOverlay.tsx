@@ -30,6 +30,8 @@ type Props = {
   isLoading: boolean;
   speechStatus: "idle" | "loading" | "playing";
   speechProgress: number;
+  recordingSeconds: number;
+  maxRecordingSeconds: number;
   speechText: string;
   interimTranscript: string;
   pttHeld: boolean;
@@ -57,6 +59,8 @@ export function NataVideoCallOverlay({
   isLoading,
   speechStatus,
   speechProgress,
+  recordingSeconds,
+  maxRecordingSeconds,
   speechText,
   interimTranscript,
   pttHeld,
@@ -71,6 +75,12 @@ export function NataVideoCallOverlay({
   onToggleSpeaker,
   onEndCall,
 }: Props) {
+  const formatClock = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${String(secs).padStart(2, "0")}`;
+  };
+
   const isThinking =
     isLoading || aiState === "thinking" || aiState === "searching";
   const isSpeaking = speechStatus !== "idle";
@@ -89,7 +99,7 @@ export function NataVideoCallOverlay({
     statusLabel = "Izin mikrofon ditolak";
     statusTone = "text-rose-300";
   } else if (isListening) {
-    statusLabel = "Mendengarkan... lepaskan bola untuk mengirim";
+    statusLabel = `Mendengarkan... ${formatClock(recordingSeconds)} / ${formatClock(maxRecordingSeconds)} · lepaskan untuk mengirim`;
     statusTone = "text-rose-300";
   } else if (isTranscribing) {
     statusLabel = "Mengubah suara jadi teks...";
@@ -162,7 +172,7 @@ export function NataVideoCallOverlay({
       : micPermission === "denied"
         ? "Izin mikrofon ditolak — aktifkan di pengaturan browser lalu masuk panggilan lagi"
         : isListening
-          ? "Lepaskan untuk mengirim"
+          ? `Lepaskan untuk mengirim (${formatClock(recordingSeconds)} / ${formatClock(maxRecordingSeconds)})`
           : pttDisabled
             ? isThinking
               ? `${name} sedang menjawab...`

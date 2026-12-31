@@ -30,7 +30,10 @@ import {
 import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
 import { NataVideoCallOverlay } from "@/components/assistant/NataVideoCallOverlay";
 import { NataChatMessageItem } from "@/components/assistant/NataChatMessageItem";
-import { MAX_SPEECH_RECORDING_MS } from "@/lib/speechToText";
+import {
+  MAX_CALL_RECORDING_MS,
+  MAX_SPEECH_RECORDING_MS,
+} from "@/lib/speechToText";
 import { toastError } from "@/lib/toast";
 import {
   EMOTION_AVATAR_RING_CLASS,
@@ -477,6 +480,8 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
         isLoading={isLoading}
         speechStatus={speechStatus}
         speechProgress={speechProgress}
+        recordingSeconds={recordingSeconds}
+        maxRecordingSeconds={Math.ceil(MAX_CALL_RECORDING_MS / 1000)}
         speechText={activeSpeechText}
         interimTranscript={interimTranscript}
         pttHeld={callPttHeld}

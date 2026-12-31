@@ -1,4 +1,5 @@
 export const MAX_SPEECH_RECORDING_MS = 15_000;
+export const MAX_CALL_RECORDING_MS = 60_000;
 
 const DEFAULT_LANGUAGE = "id-ID";
 
