@@ -7,7 +7,7 @@ const MOBILE_QUERY = "(max-width: 639px)";
 type KeyboardViewportState = {
   keyboardOpen: boolean;
   top: number;
-  bottom: number;
+  height: number;
 };
 
 /**
@@ -22,7 +22,7 @@ export function useMobileKeyboardViewport(enabled: boolean) {
   const [viewport, setViewport] = useState<KeyboardViewportState>({
     keyboardOpen: false,
     top: 8,
-    bottom: 0,
+    height: 0,
   });
   const baselineHeightRef = useRef(0);
 
@@ -70,14 +70,14 @@ export function useMobileKeyboardViewport(enabled: boolean) {
     const vv = window.visualViewport;
     if (!enabled || !isMobile || !composerFocused) {
       queueMicrotask(() =>
-        setViewport({ keyboardOpen: false, top: 8, bottom: 0 })
+        setViewport({ keyboardOpen: false, top: 8, height: 0 })
       );
       return;
     }
 
     const update = () => {
       const layoutHeight = window.innerHeight;
-      const visualHeight = vv?.height ?? layoutHeight;
+      const visualHeight = Math.max(1, Math.round(vv?.height ?? layoutHeight));
       const offsetTop = Math.max(0, Math.round(vv?.offsetTop ?? 0));
       const bottomInset = Math.max(
         0,
@@ -91,11 +91,11 @@ export function useMobileKeyboardViewport(enabled: boolean) {
       // Keyboard dianggap terbuka hanya jika viewport benar-benar menyusut
       // (Android resize layout) atau visual viewport terangkat (iOS inset).
       const keyboardOpen = bottomInset > 80 || heightDrop > 100;
-      setViewport({
-        keyboardOpen,
-        top: Math.max(4, offsetTop + 8),
-        bottom: bottomInset,
-      });
+      const top = Math.max(4, offsetTop + 8);
+      // Gunakan tinggi eksplisit dari visualViewport, bukan hanya bottom, agar
+      // composer tidak pernah tertutup toolbar keyboard di Android.
+      const height = Math.max(240, visualHeight - 16);
+      setViewport({ keyboardOpen, top, height });
     };
 
     queueMicrotask(update);
@@ -114,8 +114,8 @@ export function useMobileKeyboardViewport(enabled: boolean) {
   const style: CSSProperties | undefined = keyboardOpen
     ? {
         top: `${viewport.top}px`,
-        bottom: `${viewport.bottom}px`,
-        height: "auto",
+        bottom: "auto",
+        height: `${viewport.height}px`,
       }
     : undefined;
 
