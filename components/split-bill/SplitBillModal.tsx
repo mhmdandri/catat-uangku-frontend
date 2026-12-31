@@ -358,6 +358,7 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
   return (
     <div
       onClick={onClose}
+      data-guide-modal="true"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
     >
       <div
@@ -443,7 +444,10 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
           </div>
 
           {/* Title & Date */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div
+            data-guide-target="split-bill-fields"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          >
             <label className="space-y-1 sm:col-span-2">
               <span className="text-xs font-medium text-muted-foreground">Judul Tagihan</span>
               <input
@@ -767,6 +771,7 @@ export function SplitBillModal({ isOpen, onClose, onCreated }: Props) {
             </button>
             <button
               type="submit"
+              data-guide-target="split-bill-save"
               disabled={submitting}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
             >

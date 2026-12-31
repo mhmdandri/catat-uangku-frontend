@@ -371,6 +371,17 @@ export function Navbar({
                     key={action.id}
                     onClick={() => handleActionClick(action.id)}
                     disabled={action.disabled}
+                    data-guide-target={
+                      action.id === "add-transaction"
+                        ? "add-transaction-action"
+                        : action.id === "transfer"
+                          ? "transfer-action"
+                          : action.id === "add-account"
+                            ? "add-account-action"
+                            : action.id === "add-group"
+                              ? "add-group-action"
+                              : undefined
+                    }
                     aria-label={action.label}
                     title={action.label}
                     className={`${

@@ -14,6 +14,7 @@ import { useNotificationStore } from "@/store/useNotificationStore";
 import { useBuddyStore } from "@/store/useBuddyStore";
 import { useAssistantStore } from "@/store/useAssistantStore";
 import { NataFloatingWidget } from "@/components/assistant/NataFloatingWidget";
+import { NataGuideOverlay } from "@/components/assistant/NataGuideOverlay";
 
 export function DashboardClient({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -111,6 +112,7 @@ export function DashboardClient({ children }: { children: ReactNode }) {
           </div>
           <FloatingButton />
           <NataFloatingWidget />
+          <NataGuideOverlay />
           <BottomTabs />
         </main>
       </div>

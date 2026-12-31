@@ -74,18 +74,31 @@ function toPieData(
       name: item.name,
       value: item.amount,
       color: item.color || "#6b7280",
+      icon: item.icon || "Circle",
     }));
   }
-  const top = items.slice(0, maxItems).map((item) => ({
+  const top: CategoryExpenseChartItem[] = items.slice(0, maxItems).map((item) => ({
     name: item.name,
     value: item.amount,
     color: item.color || "#6b7280",
+    icon: item.icon || "Circle",
   }));
   const otherTotal = items
     .slice(maxItems)
     .reduce((sum, item) => sum + item.amount, 0);
   if (otherTotal > 0) {
-    top.push({ name: "Lainnya", value: otherTotal, color: "#6b7280" });
+    top.push({
+      name: "Lainnya",
+      value: otherTotal,
+      color: "#6b7280",
+      icon: "MoreHorizontal",
+      children: items.slice(maxItems).map((item) => ({
+        name: item.name,
+        value: item.amount,
+        color: item.color || "#6b7280",
+        icon: item.icon || "Circle",
+      })),
+    });
   }
   return top;
 }

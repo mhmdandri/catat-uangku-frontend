@@ -14,7 +14,6 @@ import {
 import {
   Camera,
   ImagePlus,
-  AudioLines,
   Loader2,
   Mic,
   RotateCcw,
@@ -24,14 +23,19 @@ import {
   Square,
   Video,
   Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
 import { NataVideoCallOverlay } from "@/components/assistant/NataVideoCallOverlay";
+import { NataReceiptCamera } from "@/components/assistant/NataReceiptCamera";
 import { NataChatMessageItem } from "@/components/assistant/NataChatMessageItem";
-import { MAX_SPEECH_RECORDING_MS } from "@/lib/speechToText";
+import {
+  MAX_CALL_RECORDING_MS,
+  MAX_SPEECH_RECORDING_MS,
+} from "@/lib/speechToText";
 import { toastError } from "@/lib/toast";
+import { matchGuideFlow } from "@/lib/guideFlows";
+import { useGuideStore } from "@/store/useGuideStore";
 import {
   EMOTION_AVATAR_RING_CLASS,
   EMOTION_STATUS_LABEL,
@@ -83,19 +87,27 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   } | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
-  const [voiceMode, setVoiceMode] = useState(false);
   const [scanMenuOpen, setScanMenuOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
+  const [callScanPreviewUrl, setCallScanPreviewUrl] = useState<string | null>(
+    null
+  );
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const voiceModeRef = useRef(false);
+  const callFileInputRef = useRef<HTMLInputElement | null>(null);
+  const callOcrRequestIdRef = useRef(0);
+  const callModeRef = useRef(false);
   const pendingVoiceReplyRef = useRef(false);
 
   const { speechStatus, speechProgress, activeSpeechText, speakText, stopSpeech } =
     useSpeechSynthesis();
+  const startGuide = useGuideStore((s) => s.startGuide);
+  const lastTriggeredGuideMessageId = useGuideStore(
+    (s) => s.lastTriggeredMessageId
+  );
 
   const {
     sttSupported,
@@ -183,6 +195,16 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   }, []);
 
   useEffect(() => {
+    callModeRef.current = callMode;
+  }, [callMode]);
+
+  useEffect(() => {
+    return () => {
+      callOcrRequestIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!scanMenuOpen && !lightboxImageUrl) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -221,6 +243,37 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     if (callMode && !callSpeakerEnabled) return;
     void speakText(replyText);
   }, [messages, isLoading, callMode, callSpeakerEnabled, speakText]);
+
+  // Panduan UI sederhana: saat user bertanya "cara ..." ke Nata dan balasan
+  // selesai, sorot elemen aplikasi yang relevan sesuai flow yang cocok.
+  useEffect(() => {
+    if (callMode) return;
+    const latest = messages[messages.length - 1];
+    if (
+      !latest ||
+      latest.role !== "assistant" ||
+      latest.isError ||
+      latest.isStreaming
+    ) {
+      return;
+    }
+    if (lastTriggeredGuideMessageId === latest.id) return;
+    const reply = (latest.fullContent ?? latest.content ?? "").trim();
+    if (!reply) return;
+    let userText = "";
+    for (let i = messages.length - 2; i >= 0; i -= 1) {
+      const candidate = messages[i];
+      if (candidate.role === "user") {
+        userText = (candidate.displayContent ?? candidate.content ?? "").trim();
+        break;
+      }
+    }
+    if (!userText) return;
+    const flowId = matchGuideFlow(userText);
+    if (flowId) {
+      startGuide(flowId, latest.id);
+    }
+  }, [callMode, messages, startGuide, lastTriggeredGuideMessageId]);
 
   useEffect(() => {
     if (messages.length > 1) return;
@@ -283,7 +336,12 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       return null;
     });
     if (fileInputRef.current) fileInputRef.current.value = "";
-    if (cameraInputRef.current) cameraInputRef.current.value = "";
+  }
+
+  function openReceiptCamera() {
+    stopSpeech();
+    cancelRecognition();
+    setScannerOpen(true);
   }
 
   function selectReceiptFile(file: File | null | undefined) {
@@ -302,7 +360,6 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       return { file, previewUrl };
     });
     if (fileInputRef.current) fileInputRef.current.value = "";
-    if (cameraInputRef.current) cameraInputRef.current.value = "";
     inputRef.current?.focus();
   }
 
@@ -348,27 +405,19 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   function deliverVoiceTranscript(text: string) {
     const cleaned = text.replace(/\s+/g, " ").trim();
     if (!cleaned) return;
-    const autoVoiceActive = voiceModeRef.current || callMode;
-    if (autoVoiceActive && !pendingReceipt && !isLoading && !isScanningOcr) {
+    if (callMode && !pendingReceipt && !isLoading && !isScanningOcr) {
       const typed = input.trim();
       const combined = typed ? `${typed} ${cleaned}` : cleaned;
       stopSpeech();
       setInput("");
       pendingVoiceReplyRef.current = true;
       void sendMessage(combined, {
-        skipTypewriter: callMode,
+        skipTypewriter: true,
         voiceMode: true,
       });
       return;
     }
     appendTranscriptToComposer(cleaned);
-  }
-
-  function toggleVoiceMode() {
-    const next = !voiceModeRef.current;
-    voiceModeRef.current = next;
-    setVoiceMode(next);
-    if (!next) stopSpeech();
   }
 
   async function dispatchComposer() {
@@ -417,6 +466,87 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     await dispatchComposer();
   }
 
+  async function startCallReceiptScan(file: File) {
+    if (!callModeRef.current) return;
+    if (isScanningOcr || isRecording || isTranscribing || isLoading) return;
+    if (!file.type.startsWith("image/")) {
+      toastError("File harus berupa gambar (JPG, PNG, atau WebP).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toastError("Ukuran gambar maksimal 8 MB.");
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      toastError(
+        "Scan struk butuh koneksi internet untuk mengirim ke Nata. Sambungkan internet dulu ya."
+      );
+      return;
+    }
+
+    stopSpeech();
+    const requestId = callOcrRequestIdRef.current + 1;
+    callOcrRequestIdRef.current = requestId;
+    const previewUrl = URL.createObjectURL(file);
+    setCallScanPreviewUrl(previewUrl);
+    setIsScanningOcr(true);
+    setOcrProgress({ status: "Membaca struk...", progress: 8 });
+
+    try {
+      const extracted = await extractReceiptText(file, (info) => {
+        if (callOcrRequestIdRef.current === requestId) {
+          setOcrProgress(info);
+        }
+      });
+      if (callOcrRequestIdRef.current !== requestId) {
+        URL.revokeObjectURL(previewUrl);
+        return;
+      }
+      const hiddenPayload = `[HASIL OCR STRUK]\n${extracted}`;
+      setIsScanningOcr(false);
+      setOcrProgress(null);
+      // previewUrl tetap hidup karena dipakai bubble gambar di riwayat chat.
+      setCallScanPreviewUrl(null);
+      pendingVoiceReplyRef.current = true;
+      await sendMessage(hiddenPayload, {
+        localImageUrl: previewUrl,
+        displayContent: "Tolong catat struk ini ya",
+        skipTypewriter: true,
+        voiceMode: true,
+      });
+    } catch (err) {
+      if (callOcrRequestIdRef.current !== requestId) {
+        URL.revokeObjectURL(previewUrl);
+        return;
+      }
+      setIsScanningOcr(false);
+      setOcrProgress(null);
+      setCallScanPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      toastError(
+        err instanceof Error ? err.message : "Gagal membaca teks dari struk."
+      );
+    }
+  }
+
+  function handleCallFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void startCallReceiptScan(file);
+  }
+
+  function cancelCallReceiptScan() {
+    callOcrRequestIdRef.current += 1;
+    setIsScanningOcr(false);
+    setOcrProgress(null);
+    setCallScanPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }
+
   function handleEnterVideoCall() {
     pendingVoiceReplyRef.current = false;
     enterVideoCall();
@@ -424,6 +554,13 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
 
   function handleEndVideoCall() {
     pendingVoiceReplyRef.current = false;
+    callOcrRequestIdRef.current += 1;
+    setIsScanningOcr(false);
+    setOcrProgress(null);
+    setCallScanPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     endVideoCall();
   }
 
@@ -462,41 +599,65 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       }) ?? null;
 
   if (callMode && typeof document !== "undefined") {
-    return createPortal(
-      <NataVideoCallOverlay
-        name={buddyConfig.name}
-        config={buddyConfig}
-        mood={isRecording ? "happy" : headerVisual.mood}
-        reaction={isRecording ? null : headerVisual.reaction}
-        idleMicro={
-          isRecording ? "sparkle-eyes" : headerVisual.idleMicro
-        }
-        aiState={aiState}
-        isListening={isRecording}
-        isTranscribing={isTranscribing}
-        isLoading={isLoading}
-        speechStatus={speechStatus}
-        speechProgress={speechProgress}
-        speechText={activeSpeechText}
-        interimTranscript={interimTranscript}
-        pttHeld={callPttHeld}
-        pttDisabled={isLoading || isTranscribing || isScanningOcr}
-        micPermission={callMicPermission}
-        speakerEnabled={callSpeakerEnabled}
-        isOnline={isOnline}
-        userCaption={callUserCaption}
-        pendingDraftMessage={pendingDraftMessage}
-        onPttStart={startPtt}
-        onPttEnd={endPtt}
-        onToggleSpeaker={toggleSpeaker}
-        onEndCall={handleEndVideoCall}
-      />,
-      document.body
+    return (
+      <>
+        {createPortal(
+          <NataVideoCallOverlay
+            name={buddyConfig.name}
+            config={buddyConfig}
+            mood={isRecording ? "happy" : headerVisual.mood}
+            reaction={isRecording ? null : headerVisual.reaction}
+            idleMicro={isRecording ? "sparkle-eyes" : headerVisual.idleMicro}
+            aiState={aiState}
+            isListening={isRecording}
+            isTranscribing={isTranscribing}
+            isLoading={isLoading}
+            speechStatus={speechStatus}
+            speechProgress={speechProgress}
+            recordingSeconds={recordingSeconds}
+            maxRecordingSeconds={Math.ceil(MAX_CALL_RECORDING_MS / 1000)}
+            speechText={activeSpeechText}
+            interimTranscript={interimTranscript}
+            pttHeld={callPttHeld}
+            pttDisabled={isLoading || isTranscribing || isScanningOcr}
+            micPermission={callMicPermission}
+            speakerEnabled={callSpeakerEnabled}
+            isOnline={isOnline}
+            userCaption={callUserCaption}
+            pendingDraftMessage={pendingDraftMessage}
+            isScanningOcr={isScanningOcr}
+            ocrProgress={ocrProgress}
+            scanPreviewUrl={callScanPreviewUrl}
+            onBeforeScan={() => {
+              stopSpeech();
+              cancelRecognition();
+            }}
+            onPickReceiptFile={() => callFileInputRef.current?.click()}
+            onReceiptCaptured={(file) => {
+              void startCallReceiptScan(file);
+            }}
+            onCancelOcr={cancelCallReceiptScan}
+            onPttStart={startPtt}
+            onPttEnd={endPtt}
+            onToggleSpeaker={toggleSpeaker}
+            onEndCall={handleEndVideoCall}
+          />,
+          document.body
+        )}
+        <input
+          ref={callFileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleCallFileChange}
+          className="hidden"
+        />
+      </>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <>
+      <div className="flex h-full min-h-0 flex-col bg-background">
       {/* Header */}
       <div
         className={`flex items-center justify-between gap-3 border-b border-border bg-card py-3 shrink-0 ${
@@ -688,54 +849,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
         </div>
       )}
 
-      {/* Mode bar + Pill Composer */}
+      {/* Pill Composer */}
       <div className="shrink-0 border-t border-border bg-card">
-        {sttSupported && (
-          <div className="flex items-center gap-2 px-3 pt-2.5 sm:px-6 sm:pt-3">
-            <button
-              type="button"
-              onClick={toggleVoiceMode}
-              aria-pressed={voiceMode}
-              aria-label={voiceMode ? "Matikan mode suara" : "Aktifkan mode suara"}
-              title={
-                voiceMode
-                  ? "Matikan mode suara"
-                  : "Mode suara: bicara, Nata jawab dengan suara"
-              }
-              className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-medium transition sm:flex-none ${
-                voiceMode
-                  ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-400"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              {voiceMode ? (
-                <Volume2 className="h-3.5 w-3.5" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5" />
-              )}
-              <span>Mode Suara</span>
-              {voiceMode && (
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleEnterVideoCall}
-              disabled={
-                isLoading || isScanningOcr || isRecording || isTranscribing
-              }
-              aria-label="Mulai panggilan video Nata"
-              title="Panggilan Nata (Video Call)"
-              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-muted-foreground transition hover:border-emerald-500/60 hover:bg-emerald-500/10 hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
-            >
-              <Video className="h-3.5 w-3.5" />
-              <span>Video Call</span>
-            </button>
-          </div>
-        )}
-
         <form
           onSubmit={handleSubmit}
+          data-nata-composer="true"
           className={`bg-card ${compact ? "px-3 pb-3 pt-2" : "px-3 pb-3 pt-2 sm:px-6 sm:pb-3.5"}`}
         >
           <input
@@ -745,15 +863,6 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
             onChange={handleFileChange}
             className="hidden"
           />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-
           <div className="flex flex-col rounded-[26px] border border-border bg-background p-1.5 shadow-sm transition focus-within:border-emerald-500/60 focus-within:ring-2 focus-within:ring-emerald-500/10">
             {/* Context chip: preview struk di dalam pill */}
             {pendingReceipt && !isScanningOcr && (
@@ -804,7 +913,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                         type="button"
                         onClick={() => {
                           setScanMenuOpen(false);
-                          cameraInputRef.current?.click();
+                          openReceiptCamera();
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-foreground transition hover:bg-muted"
                       >
@@ -837,6 +946,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                         : "Scan struk (Kamera atau File)"
                   }
                   aria-label="Scan struk (Kamera atau File)"
+                  data-guide-target="scan-receipt"
                   aria-expanded={scanMenuOpen}
                   className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     scanMenuOpen
@@ -866,9 +976,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                         ? "Menyelesaikan transkripsi..."
                         : !isOnline
                           ? "Offline — pengenalan suara browser butuh internet"
-                          : voiceMode
-                            ? "Bicara ke Nata — hasil langsung diproses & dibacakan"
-                            : "Bicara ke Nata (pakai pengenalan suara browser)"
+                          : "Bicara ke Nata (pakai pengenalan suara browser)"
                   }
                   aria-label={
                     isRecording
@@ -879,9 +987,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                   className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     isRecording
                       ? "bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
-                      : voiceMode
-                        ? "text-emerald-500 hover:bg-emerald-500/10"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   {isTranscribing ? (
@@ -930,8 +1036,8 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                     isTranscribing ||
                     !isOnline
                   }
-                  title="Panggilan Nata (Video Call)"
-                  aria-label="Mulai panggilan Nata"
+                  title="Video Call Nata"
+                  aria-label="Mulai panggilan video Nata"
                   className={`nata-composer-orb ${composerOrbStateClass} inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-95 disabled:cursor-not-allowed ${
                     !isOnline
                       ? "opacity-45"
@@ -940,7 +1046,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                         : ""
                   }`}
                 >
-                  <AudioLines className="h-5 w-5" />
+                  <Video className="h-5 w-5" />
                 </button>
               ) : (
                 <button
@@ -952,6 +1058,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
                     isVoiceBusy
                   }
                   aria-label="Kirim pesan"
+                  data-guide-target="send-message"
                   className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Send className="h-4 w-4" />
@@ -988,6 +1095,24 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
           />
         </div>
       )}
-    </div>
+      </div>
+
+      {scannerOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <NataReceiptCamera
+            onCapture={(file) => {
+              setScannerOpen(false);
+              selectReceiptFile(file);
+            }}
+            onPickFile={() => {
+              setScannerOpen(false);
+              fileInputRef.current?.click();
+            }}
+            onClose={() => setScannerOpen(false)}
+          />,
+          document.body
+        )}
+    </>
   );
 }

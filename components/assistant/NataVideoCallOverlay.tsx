@@ -1,13 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import {
+  Camera,
+  ImagePlus,
   Loader2,
   Mic,
   PhoneOff,
+  ScanText,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { NataBuddyAvatar } from "@/components/buddy/NataBuddyAvatar";
+import { NataReceiptCamera } from "@/components/assistant/NataReceiptCamera";
+import type { OcrProgress } from "@/lib/receiptOcr";
 import { TransactionApprovalCard } from "@/components/assistant/TransactionApprovalCard";
 import { TransferApprovalCard } from "@/components/assistant/TransferApprovalCard";
 import type { AssistantMessage, BuddyAIState } from "@/lib/types/assistant";
@@ -30,6 +36,8 @@ type Props = {
   isLoading: boolean;
   speechStatus: "idle" | "loading" | "playing";
   speechProgress: number;
+  recordingSeconds: number;
+  maxRecordingSeconds: number;
   speechText: string;
   interimTranscript: string;
   pttHeld: boolean;
@@ -39,6 +47,13 @@ type Props = {
   isOnline: boolean;
   userCaption: string;
   pendingDraftMessage?: AssistantMessage | null;
+  isScanningOcr: boolean;
+  ocrProgress: OcrProgress | null;
+  scanPreviewUrl: string | null;
+  onBeforeScan: () => void;
+  onPickReceiptFile: () => void;
+  onReceiptCaptured: (file: File) => void;
+  onCancelOcr: () => void;
   onPttStart: () => void;
   onPttEnd: () => void;
   onToggleSpeaker: () => void;
@@ -57,6 +72,8 @@ export function NataVideoCallOverlay({
   isLoading,
   speechStatus,
   speechProgress,
+  recordingSeconds,
+  maxRecordingSeconds,
   speechText,
   interimTranscript,
   pttHeld,
@@ -66,16 +83,40 @@ export function NataVideoCallOverlay({
   isOnline,
   userCaption,
   pendingDraftMessage,
+  isScanningOcr,
+  ocrProgress,
+  scanPreviewUrl,
+  onBeforeScan,
+  onPickReceiptFile,
+  onReceiptCaptured,
+  onCancelOcr,
   onPttStart,
   onPttEnd,
   onToggleSpeaker,
   onEndCall,
 }: Props) {
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanMenuOpen, setScanMenuOpen] = useState(false);
+  const scanDisabled =
+    isScanningOcr ||
+    isListening ||
+    pttHeld ||
+    isTranscribing ||
+    isLoading ||
+    !isOnline;
+
+  const formatClock = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${String(secs).padStart(2, "0")}`;
+  };
+
   const isThinking =
     isLoading || aiState === "thinking" || aiState === "searching";
   const isSpeaking = speechStatus !== "idle";
   const orbActive = pttHeld || isListening;
-  const orbDisabled = pttDisabled || micPermission !== "granted";
+  const orbDisabled =
+    pttDisabled || micPermission !== "granted" || isScanningOcr;
 
   let statusLabel = "Tahan bola hijau untuk bicara";
   let statusTone = "text-white/75";
@@ -88,8 +129,11 @@ export function NataVideoCallOverlay({
   } else if (micPermission === "denied") {
     statusLabel = "Izin mikrofon ditolak";
     statusTone = "text-rose-300";
+  } else if (isScanningOcr) {
+    statusLabel = `${name} lagi membaca struk...`;
+    statusTone = "text-emerald-300";
   } else if (isListening) {
-    statusLabel = "Mendengarkan... lepaskan bola untuk mengirim";
+    statusLabel = `Mendengarkan... ${formatClock(recordingSeconds)} / ${formatClock(maxRecordingSeconds)} · lepaskan untuk mengirim`;
     statusTone = "text-rose-300";
   } else if (isTranscribing) {
     statusLabel = "Mengubah suara jadi teks...";
@@ -132,8 +176,9 @@ export function NataVideoCallOverlay({
   const hasPendingDraft = draftActions.length > 0;
 
   const showUserCaption = isListening || isTranscribing;
-  const shownUserText =
-    isListening && interimTranscript ? interimTranscript : userCaption;
+  // Saat PTT baru dimulai, jangan tampilkan transkrip user sebelumnya;
+  // hanya interim dari sesi yang sedang berjalan (atau placeholder).
+  const shownUserText = isListening ? interimTranscript : "";
 
   // Subtitle sinkron dengan suara, dengan sedikit lead (~8%) agar teks
   // muncul sedikit lebih cepat dari ucapan tanpa terasa mendahului jauh.
@@ -162,7 +207,7 @@ export function NataVideoCallOverlay({
       : micPermission === "denied"
         ? "Izin mikrofon ditolak — aktifkan di pengaturan browser lalu masuk panggilan lagi"
         : isListening
-          ? "Lepaskan untuk mengirim"
+          ? `Lepaskan untuk mengirim (${formatClock(recordingSeconds)} / ${formatClock(maxRecordingSeconds)})`
           : pttDisabled
             ? isThinking
               ? `${name} sedang menjawab...`
@@ -188,7 +233,7 @@ export function NataVideoCallOverlay({
         <div className="absolute right-0 top-1/3 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl" />
       </div>
 
-      <header className="relative z-10 flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="relative z-30 flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-medium text-white/85">
           <span
             className={`h-2 w-2 rounded-full ${
@@ -201,6 +246,63 @@ export function NataVideoCallOverlay({
           />
           Panggilan {name}
         </span>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              if (!scanMenuOpen) onBeforeScan();
+              setScanMenuOpen((prev) => !prev);
+            }}
+            disabled={scanDisabled}
+            aria-label="Scan struk"
+            aria-expanded={scanMenuOpen}
+            title="Scan struk (kamera atau file)"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {isScanningOcr ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ScanText className="h-3.5 w-3.5" />
+            )}
+            <span>Scan Struk</span>
+          </button>
+
+          {scanMenuOpen && (
+            <>
+              <div
+                onClick={() => setScanMenuOpen(false)}
+                className="fixed inset-0 z-20"
+              />
+              <div className="absolute right-0 top-11 z-30 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0c1a15] p-1 shadow-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanMenuOpen(false);
+                    onBeforeScan();
+                    setScannerOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-white transition hover:bg-white/10"
+                >
+                  <Camera className="h-4 w-4 text-emerald-300" />
+                  Ambil Foto (Kamera)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanMenuOpen(false);
+                    onBeforeScan();
+                    onPickReceiptFile();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-white transition hover:bg-white/10"
+                >
+                  <ImagePlus className="h-4 w-4 text-sky-300" />
+                  Pilih File / Galeri
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </header>
 
       <main className="relative z-10 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -264,7 +366,10 @@ export function NataVideoCallOverlay({
               hasPendingDraft ? "mt-1" : "mt-1.5"
             } ${statusTone}`}
           >
-            {(isTranscribing || isThinking || speechStatus === "loading") && (
+            {(isTranscribing ||
+              isThinking ||
+              isScanningOcr ||
+              speechStatus === "loading") && (
               <Loader2 className="h-3 w-3 animate-spin" />
             )}
             {statusLabel}
@@ -308,6 +413,46 @@ export function NataVideoCallOverlay({
             </div>
           )}
         </div>
+        )}
+
+        {/* OCR progress during receipt scan */}
+        {isScanningOcr && ocrProgress && (
+          <div className="w-full max-w-sm shrink-0 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-3 text-left text-xs">
+            <div className="flex items-center gap-3">
+              {scanPreviewUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={scanPreviewUrl}
+                  alt="Preview struk"
+                  className="h-14 w-14 shrink-0 rounded-lg border border-white/15 object-cover"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 text-emerald-300">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                    <span className="truncate">{ocrProgress.status}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">
+                    {ocrProgress.progress}%
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/30">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all duration-200"
+                    style={{ width: `${ocrProgress.progress}%` }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={onCancelOcr}
+                  className="mt-2 text-[11px] font-medium text-white/70 underline-offset-2 transition hover:text-white"
+                >
+                  Batalkan
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Pending financial drafts stay visible and require manual approval */}
@@ -455,6 +600,20 @@ export function NataVideoCallOverlay({
           </div>
         </div>
       </footer>
+
+      {scannerOpen && (
+        <NataReceiptCamera
+          onCapture={(file) => {
+            setScannerOpen(false);
+            onReceiptCaptured(file);
+          }}
+          onPickFile={() => {
+            setScannerOpen(false);
+            onPickReceiptFile();
+          }}
+          onClose={() => setScannerOpen(false)}
+        />
+      )}
     </div>
   );
 }

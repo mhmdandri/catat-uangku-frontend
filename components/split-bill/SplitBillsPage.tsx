@@ -154,6 +154,7 @@ export function SplitBillsPage() {
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
+          data-guide-target="create-split-bill"
           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500"
         >
           <Plus className="h-4 w-4" />

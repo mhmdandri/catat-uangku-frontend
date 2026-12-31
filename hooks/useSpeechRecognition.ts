@@ -154,7 +154,10 @@ export function useSpeechRecognition(
     resetVoiceState();
   }
 
-  function startRecognition(opts?: { continuous?: boolean }): boolean {
+  function startRecognition(opts?: {
+    continuous?: boolean;
+    maxDurationMs?: number;
+  }): boolean {
     if (isRecordingRef.current || isTranscribingRef.current) return false;
     if (optionsRef.current.canStart && !optionsRef.current.canStart()) {
       return false;
@@ -178,6 +181,10 @@ export function useSpeechRecognition(
       return false;
     }
 
+    const maxDurationMs = Math.max(
+      1000,
+      opts?.maxDurationMs ?? MAX_SPEECH_RECORDING_MS
+    );
     optionsRef.current.beforeStart?.();
     clearRecordingTimer();
     clearVoiceStopWatchdog();
@@ -230,11 +237,11 @@ export function useSpeechRecognition(
       const elapsed = Date.now() - recordingStartedAtRef.current;
       setRecordingSeconds(
         Math.min(
-          Math.ceil(MAX_SPEECH_RECORDING_MS / 1000),
+          Math.ceil(maxDurationMs / 1000),
           Math.floor(elapsed / 1000)
         )
       );
-      if (elapsed >= MAX_SPEECH_RECORDING_MS) {
+      if (elapsed >= maxDurationMs) {
         stopRecognition();
       }
     }, 250);

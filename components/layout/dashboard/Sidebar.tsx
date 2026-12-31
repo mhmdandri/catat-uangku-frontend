@@ -93,6 +93,21 @@ export function Sidebar({
               <Link
                 key={item.href}
                 href={item.href}
+                data-guide-target={
+                  item.href === "/dashboard/reports"
+                    ? "nav-reports"
+                    : item.href === "/dashboard/transactions"
+                      ? "nav-transactions"
+                      : item.href === "/dashboard/accounts"
+                        ? "nav-accounts"
+                        : item.href === "/dashboard/groups"
+                          ? "nav-groups"
+                          : item.href === "/dashboard/split-bills"
+                            ? "nav-split-bills"
+                            : item.href === "/dashboard/assistant"
+                              ? "nav-assistant"
+                              : undefined
+                }
                 className={clsx(
                   "flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm transition",
                   isActive

@@ -38,6 +38,21 @@ export function BottomTabs() {
             <Link
               key={tab.href}
               href={tab.href}
+              data-guide-target={
+                tab.href === "/dashboard/reports"
+                  ? "nav-reports"
+                  : tab.href === "/dashboard/transactions"
+                    ? "nav-transactions"
+                    : tab.href === "/dashboard/accounts"
+                      ? "nav-accounts"
+                      : tab.href === "/dashboard/groups"
+                        ? "nav-groups"
+                        : tab.href === "/dashboard/split-bills"
+                          ? "nav-split-bills"
+                          : tab.href === "/dashboard/assistant"
+                            ? "nav-assistant"
+                            : undefined
+              }
               className={clsx(
                 "flex min-w-[54px] flex-1 flex-col items-center justify-center gap-1 pt-2.5 pb-1.5 text-[10px] whitespace-nowrap transition",
                 isActive

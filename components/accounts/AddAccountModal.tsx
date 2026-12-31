@@ -69,7 +69,10 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 sm:p-6">
+    <div
+      data-guide-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 sm:p-6"
+    >
       <div className="w-full max-w-sm sm:max-w-md rounded-xl bg-card border border-border p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-xl text-foreground">Tambah Rekening Baru</h3>
@@ -83,7 +86,7 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
           </button>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
-          <div>
+          <div data-guide-target="account-fields">
             <label
               htmlFor="nama"
               className="mb-2 block text-sm text-muted-foreground"
@@ -216,6 +219,7 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
             </button>
             <button
               type="submit"
+              data-guide-target="account-save"
               disabled={isLoading}
               className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >

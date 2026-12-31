@@ -116,6 +116,7 @@ export function FloatingActionMenu({
                   key={option.id}
                   type="button"
                   role="menuitem"
+                  data-guide-target={`fab-option-${option.id}`}
                   disabled={disabled || option.disabled}
                   onClick={() => {
                     onOpenChange(false);
@@ -149,6 +150,7 @@ export function FloatingActionMenu({
           type="button"
           disabled={disabled}
           onClick={handleMainPress}
+          data-guide-target={open ? "fab-close" : "fab-open"}
           aria-label={open ? closeAriaLabel : mainAriaLabel}
           aria-expanded={hasSubmenu ? open : undefined}
           className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition hover:bg-emerald-700 active:scale-95 disabled:pointer-events-none disabled:opacity-50"
