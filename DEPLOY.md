@@ -1,6 +1,6 @@
-# Panduan Environment & Deploy — Natakas Frontend
+# Panduan Environment, Deploy & Parallel Deployment — NataKas Frontend
 
-Dokumen ini menjadi checklist lengkap saat menjalankan **Natakas Frontend (Next.js)** di **Developer Mode** maupun saat **deploy dari awal (Production Mode)**.
+Dokumen ini menjadi checklist operasional **NataKas Frontend (Next.js App Router)** untuk **Development Mode**, **Production Mode**, **Parallel Deployment (`uangku.mohaproject.tech` + `natakas.my.id`)**, dan **Rollback**.
 
 ---
 
@@ -9,7 +9,7 @@ Dokumen ini menjadi checklist lengkap saat menjalankan **Natakas Frontend (Next.
 Next.js otomatis memilih file `.env` sesuai mode perintah yang dijalankan:
 
 - **Developer Mode (`npm run dev`):**
-  1. `.env.development.local` *(disarankan untuk dev lokal)*
+  1. `.env.development.local`
   2. `.env.local`
   3. `.env.development`
   4. `.env`
@@ -18,81 +18,93 @@ Next.js otomatis memilih file `.env` sesuai mode perintah yang dijalankan:
   2. `.env.local`
   3. `.env.production`
   4. `.env`
-- **Docker Compose (`docker compose up -d --build`):**
-  - Docker Compose otomatis membaca file `.env` di folder `frontend/` untuk mengisi `build.args` dan `environment`.
+- **Docker Compose (`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`):**
+  - Docker Compose membaca `.env` di folder `frontend/` untuk mengisi `build.args` dan `environment`.
 
-> **PENTING:** Semua variabel berawalan `NEXT_PUBLIC_*` di-embed ke bundle client saat **`npm run build` / `docker build`**. Jika Anda mengubah nilai `.env` di production, **wajib jalankan build ulang** (`docker compose up -d --build`), bukan sekadar `docker compose restart`.
+> **PENTING (`NEXT_PUBLIC_*`):** Semua variabel berawalan `NEXT_PUBLIC_*` di-embed ke bundle client saat **`npm run build` / `docker build`**. Setiap perubahan domain (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) **wajib diikuti build ulang (`--build`)**, bukan sekadar restart container.
 
 ---
 
-## 2. Daftar Lengkap Environment Variables
+## 2. Daftar Environment Variables
 
-Frontend tidak menyimpan secret database maupun `JWT_SECRET` (semua secret sensitif ada di backend). Namun semua variabel berikut **wajib sinkron** dengan konfigurasi backend:
-
-| Variable | Contoh Developer | Contoh Production (Docker) | Wajib? | Keterangan |
+| Variable | Contoh Development | Contoh Production (Domain Baru) | Wajib? | Keterangan |
 | :--- | :--- | :--- | :---: | :--- |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8080/api/v1` | `http://catat-backend:8080/api/v1` *(atau `https://api.domainanda.com/api/v1`)* | **Wajib** | URL Backend Go dengan prefix `/api/v1`, tanpa trailing `/` |
-| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | `http://catat-frontend:3000` *(atau `https://app.domainanda.com`)* | **Wajib** | URL aplikasi Next.js untuk SSR `serverGet` |
-| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://app.domainanda.com` | **Wajib** | URL publik website untuk metadata SEO, canonical, `sitemap.xml`, `robots.txt`, & OpenGraph |
-| `NEXT_PUBLIC_USE_SECURE_COOKIE` | `false` | `true` | **Wajib** | Set `true` jika diakses via HTTPS (production), `false` untuk HTTP lokal |
-| `NEXT_PUBLIC_COOKIE_DOMAIN` | *(kosong)* | *(kosong)* atau `.domainanda.com` | Opsional | Samakan dengan `COOKIE_DOMAIN` di backend |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | *(kosong)* | `0x4AAAAAAA...` | Opsional* | Public Site Key dari Cloudflare Turnstile |
-
-- \* **Harus sepasang** dengan `TURNSTILE_SECRET_KEY` di backend:
-  - Jika backend mengisi `TURNSTILE_SECRET_KEY`, frontend **wajib** mengisi `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, jika tidak user tidak bisa login/register.
-  - Di developer mode, kosongkan keduanya agar login/register tidak meminta captcha.
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8080/api/v1` | `http://natakas-backend:8080/api/v1` *(lama: `http://catat-backend:8080/api/v1`)* | **Wajib** | URL Backend Go dengan prefix `/api/v1`, tanpa trailing `/` |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | `http://natakas-frontend:3000` *(lama: `http://catat-frontend:3000`)* | **Wajib** | URL internal Next.js untuk SSR `serverGet` |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://natakas.my.id` *(lama: `https://uangku.mohaproject.tech`)* | **Wajib** | URL publik HTTPS untuk metadata SEO, canonical, `sitemap.xml`, `robots.txt`, & OpenGraph |
+| `NEXT_PUBLIC_USE_SECURE_COOKIE` | `false` | `true` | **Wajib** | Wajib `true` di HTTPS production |
+| `NEXT_PUBLIC_COOKIE_DOMAIN` | *(kosong)* | *(kosong)* | Opsional | **Kosongkan** untuk host-only cookies (wajib saat parallel deployment!) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | *(kosong)* | `0x4AAAAAAA...` | Opsional* | Harus sepasang dengan `TURNSTILE_SECRET_KEY` di backend |
+| `FRONTEND_CONTAINER_NAME` | `natakas-frontend-dev` | `natakas-frontend` *(lama: `catat-frontend`)* | Opsional | Wajib unik di `moha_network` saat parallel deployment |
+| `APP_NETWORK_NAME` | *(lokal dev)* | `moha_network` | Opsional | External network bersama di production |
 
 ---
 
-## 3. Menjalankan Developer Mode (Lokal)
+## 3. Menjalankan Development Mode (Lokal)
 
-1. Salin template environment:
-   ```bash
-   cp .env.example .env.local
-   ```
-2. Install dependency & jalankan dev server:
-   ```bash
-   npm install
-   npm run dev
-   ```
-3. Buka `http://localhost:3000` (pastikan backend Go sudah berjalan di `http://localhost:8080`).
-
----
-
-## 4. Deploy dari Awal — Production Mode (VPS + Docker Compose)
-
-### Langkah 1: Pastikan Backend & Network Sudah Siap
-Pastikan network `moha_network` sudah dibuat dan container `catat-backend` sudah berjalan (lihat `backend/DEPLOY.md`):
+### Opsi A — Node Lokal
 ```bash
-docker network create moha_network || true
+cp .env.example .env.local
+npm install
+npm run dev
 ```
 
-### Langkah 2: Buat File `.env` Production
+### Opsi B — Docker Compose Development
+```bash
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+---
+
+## 4. Deploy Production Mode (Docker Compose)
+
+### Langkah 1: Pastikan Network & Backend Pasangannya Siap
+Pastikan external network `moha_network` aktif dan container backend pasangan (`catat-backend` untuk domain lama, atau `natakas-backend` untuk `natakas.my.id`) sudah `healthy`.
+
+### Langkah 2: Siapkan `.env` Production
 ```bash
 cp .env.example .env
 chmod 600 .env
 ```
-Buka `.env` dan pastikan nilai berikut sesuai server Anda:
-- `NEXT_PUBLIC_API_URL` (contoh internal Docker: `http://catat-backend:8080/api/v1`)
-- `NEXT_PUBLIC_APP_URL` (contoh internal Docker: `http://catat-frontend:3000`)
-- `NEXT_PUBLIC_SITE_URL` (wajib URL publik HTTPS, contoh: `https://app.domainanda.com`)
+Pastikan nilai berikut sinkron dengan instance backend:
+- `FRONTEND_CONTAINER_NAME=natakas-frontend` *(atau `catat-frontend` untuk instance lama)*
+- `NEXT_PUBLIC_API_URL=http://natakas-backend:8080/api/v1`
+- `NEXT_PUBLIC_APP_URL=http://natakas-frontend:3000`
+- `NEXT_PUBLIC_SITE_URL=https://natakas.my.id`
 - `NEXT_PUBLIC_USE_SECURE_COOKIE=true`
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (isi Site Key Cloudflare Turnstile jika aktif di backend)
+- `NEXT_PUBLIC_COOKIE_DOMAIN=` *(kosong — host-only cookie)*
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY=<site-key-turnstile>`
 
-### Langkah 3: Build & Jalankan Container
+### Langkah 3: Validasi & Build Container
 ```bash
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-### Langkah 4: Reverse Proxy (Nginx / Caddy / Cloudflare Tunnel)
-Arahkan domain publik Anda (misal `https://app.domainanda.com`) ke container `catat-frontend:3000`, dan pastikan header proxy meneruskan HTTPS (`X-Forwarded-Proto: https`) agar cookie `Secure` bekerja normal.
+### Langkah 4: Reverse Proxy (Nginx Proxy Manager)
+Arahkan `https://natakas.my.id` ke `natakas-frontend:3000`, dan arahkan path `/api/v1/auth/google/callback` (serta endpoint mobile `/api/v1/*` jika diperlukan) ke `natakas-backend:8080`. Pastikan header `X-Forwarded-Proto: https` dan `X-Forwarded-Host` diteruskan.
 
 ### Langkah 5: Verifikasi Pasca-Deploy
 ```bash
-docker compose ps
-docker compose logs -f frontend
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail=50 frontend
 ```
-Checklist cepat di browser:
-1. Buka `https://app.domainanda.com` — logo Natakas dan favicon tampil.
-2. Coba login/register — widget Turnstile muncul (jika diaktifkan) dan cookie session tersimpan (`Secure`, `HttpOnly`).
-3. Cek `https://app.domainanda.com/robots.txt` dan `/sitemap.xml` — pastikan URL-nya mengarah ke domain production (bukan `localhost:3000`).
+Checklist di browser:
+1. Buka `https://natakas.my.id/robots.txt` dan `https://natakas.my.id/sitemap.xml` — pastikan URL mengarah ke `https://natakas.my.id`.
+2. Uji login, refresh halaman, dan logout — pastikan cookie `access_token` & `refresh_token` bersifat **host-only** (`Domain` tidak melebar ke domain lain), `HttpOnly`, `Secure`, `SameSite=Lax`.
+3. Uji login Google OAuth & tampilan avatar/lampiran lama dari `backend_uploads_data`.
+4. Pastikan sesi di `https://uangku.mohaproject.tech` tetap berjalan independen tanpa terganggu.
+
+---
+
+## 5. Rollback Cepat
+
+```bash
+# Opsi A — Hentikan hanya instance frontend baru (domain lama tetap berjalan)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml down
+
+# Opsi B — Kembalikan ke commit sebelumnya dan rebuild
+git checkout <commit-sebelumnya>
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```

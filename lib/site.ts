@@ -1,15 +1,34 @@
 const DEFAULT_SITE_URL = "http://localhost:3000";
 
-export function getSiteUrl() {
-  const envUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : DEFAULT_SITE_URL);
+function normalizeSiteUrl(raw?: string): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return trimmed.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
 
-  if (!envUrl) {
-    return DEFAULT_SITE_URL;
+export function getSiteUrl() {
+  const fromEnv = normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+  if (fromEnv) {
+    return fromEnv;
   }
 
-  return envUrl.endsWith("/") ? envUrl.slice(0, -1) : envUrl;
+  const vercelHost = process.env.VERCEL_URL?.trim();
+  if (vercelHost) {
+    const fromVercel = normalizeSiteUrl(`https://${vercelHost}`);
+    if (fromVercel) {
+      return fromVercel;
+    }
+  }
+
+  return DEFAULT_SITE_URL;
 }
 
 export const siteConfig = {
