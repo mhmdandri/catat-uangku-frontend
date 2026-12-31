@@ -683,7 +683,10 @@ export default function GroupDetailView({ groupId }: Props) {
         group_id: groupId,
         name: accountForm.name.trim(),
         type: accountForm.type,
-        number: accountForm.number?.trim() || null,
+        number:
+          accountForm.type === "cash"
+            ? null
+            : accountForm.number?.trim() || null,
         first_balance: accountForm.first_balance || 0,
         currency: accountForm.currency?.trim() || "IDR",
         scope: "group",

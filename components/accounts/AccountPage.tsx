@@ -200,7 +200,6 @@ const AccountPage: React.FC = () => {
           fallback: "Gagal menambahkan rekening. Silakan coba lagi.",
         });
         toastError(message);
-        setFetchError(message);
       } finally {
         setIsAccountMutating(false);
       }
@@ -280,7 +279,12 @@ const AccountPage: React.FC = () => {
     try {
       await put<{ message: string; data: Account }>(
         `/accounts/${selectedAccEditId}`,
-        formEdit
+        {
+          ...formEdit,
+          name: formEdit.name.trim(),
+          number:
+            formEdit.type === "cash" ? null : formEdit.number?.trim() || null,
+        }
       );
       const refreshed = await get<AccountListResponse>(
         `/accounts/user/${user?.data.id}`

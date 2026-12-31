@@ -316,18 +316,36 @@ function matchContextMessage(
           "transaksi",
           "transaction",
           "riwayat",
-          "digunakan",
-          "constraint",
           "foreign key",
+          "fk_",
         ])
       ) {
         return "Rekening tidak dapat dihapus karena masih memiliki riwayat transaksi.";
       }
       if (
         status === 409 ||
-        includesAny(lowerRaw, ["sudah ada", "duplicate", "already exists"])
+        includesAny(lowerRaw, [
+          "sudah ada",
+          "sudah terdaftar",
+          "sudah digunakan",
+          "duplicate",
+          "already exists",
+          "23505",
+        ])
       ) {
-        return "Rekening dengan nama tersebut sudah ada.";
+        if (includesAny(lowerRaw, ["nomor", "number"])) {
+          return "Nomor rekening sudah terdaftar. Silakan periksa kembali.";
+        }
+        return "Rekening dengan data tersebut sudah ada.";
+      }
+      if (status === 400 && includesAny(lowerRaw, ["nomor", "number"])) {
+        return "Nomor rekening tidak valid (maksimal 50 karakter).";
+      }
+      if (status === 400 && includesAny(lowerRaw, ["nama", "name"])) {
+        return "Nama rekening wajib diisi.";
+      }
+      if (status === 400 && includesAny(lowerRaw, ["tipe", "type"])) {
+        return "Tipe rekening tidak valid.";
       }
       return null;
     }

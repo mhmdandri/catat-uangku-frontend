@@ -10,6 +10,7 @@ import {
 } from "../ui/select";
 import {
   formatCurrencyInputNumber,
+  getAccountNumberFieldMeta,
   getCurrencyInputConfig,
   parseCurrencyInput,
 } from "@/lib/accountHelpers";
@@ -33,6 +34,7 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
 }) => {
   const activeCurrency = formData.currency || "IDR";
   const currencyConfig = getCurrencyInputConfig(activeCurrency);
+  const numberFieldMeta = getAccountNumberFieldMeta(formData.type);
   const [balanceInput, setBalanceInput] = useState<string>(() =>
     formatCurrencyInputNumber(formData.first_balance, activeCurrency)
   );
@@ -101,26 +103,6 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
           </div>
           <div>
             <label
-              htmlFor="no"
-              className="mb-2 block text-sm text-muted-foreground"
-            >
-              No Rekening
-            </label>
-            <input
-              id="no"
-              type="text"
-              value={formData.number}
-              onChange={(e) =>
-                onChange({ ...formData, number: e.target.value })
-              }
-              className="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-foreground px-4 py-2.5 sm:py-2 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              placeholder="4123-456-7890"
-              disabled={isLoading}
-            />
-          </div>
-
-          <div>
-            <label
               htmlFor="type"
               className="mb-2 block text-sm text-muted-foreground"
             >
@@ -129,12 +111,14 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
             <Select
               name="type"
               value={formData.type}
-              onValueChange={(value) =>
+              onValueChange={(value) => {
+                const nextType = value as AccountType;
                 onChange({
                   ...formData,
-                  type: value as AccountType,
-                })
-              }
+                  type: nextType,
+                  number: nextType === "cash" ? "" : formData.number,
+                });
+              }}
               disabled={isLoading}
             >
               <SelectTrigger
@@ -156,6 +140,29 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
               </SelectContent>
             </Select>
           </div>
+
+          {numberFieldMeta.visible && (
+            <div>
+              <label
+                htmlFor="no"
+                className="mb-2 block text-sm text-muted-foreground"
+              >
+                {numberFieldMeta.label}
+              </label>
+              <input
+                id="no"
+                type="text"
+                maxLength={50}
+                value={formData.number}
+                onChange={(e) =>
+                  onChange({ ...formData, number: e.target.value })
+                }
+                className="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-foreground px-4 py-2.5 sm:py-2 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                placeholder={numberFieldMeta.placeholder}
+                disabled={isLoading}
+              />
+            </div>
+          )}
 
           <div>
             <label

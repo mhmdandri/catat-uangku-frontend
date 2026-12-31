@@ -23,14 +23,46 @@ export const accountTypeStyles: Record<AccountType, AccountTypeStyle> = {
 };
 
 export const buildAccountNumber = (account: Account): string => {
-  if (account.number) {
-    if (account.type === "bank") {
-      return `***${account.number.slice(-4)}`;
-    }
-    return `${account.number.slice(0, 4)}****${account.number.slice(-4)}`;
+  const num = account.number?.trim();
+  if (!num) return "-";
+  if (account.type === "bank") {
+    return num.length <= 4 ? `***${num}` : `***${num.slice(-4)}`;
   }
-  return "-";
+  if (account.type === "e-wallet") {
+    if (num.length <= 4) return num;
+    if (num.length <= 8) {
+      return `${num.slice(0, 2)}****${num.slice(-2)}`;
+    }
+    return `${num.slice(0, 4)}****${num.slice(-4)}`;
+  }
+  return num;
 };
+
+export function getAccountNumberFieldMeta(type: AccountType): {
+  visible: boolean;
+  label: string;
+  placeholder: string;
+} {
+  if (type === "e-wallet") {
+    return {
+      visible: true,
+      label: "No. HP / ID E-Wallet (Opsional)",
+      placeholder: "Contoh: 0812-3456-7890",
+    };
+  }
+  if (type === "bank") {
+    return {
+      visible: true,
+      label: "No. Rekening (Opsional)",
+      placeholder: "Contoh: 1234-5678-90",
+    };
+  }
+  return {
+    visible: false,
+    label: "",
+    placeholder: "",
+  };
+}
 
 export const calculateAccountTotals = (accounts: Account[]): AccountTotals =>
   accounts.reduce(
@@ -60,10 +92,10 @@ export const shouldFetchTransactions = (
 export const createAccountPayload = (
   formData: AddAccountFormData
 ): AccountPayload => ({
-  name: formData.name,
+  name: formData.name.trim(),
   type: formData.type,
   first_balance: formData.first_balance || 0,
-  number: formData.number?.trim() || null,
+  number: formData.type === "cash" ? null : formData.number?.trim() || null,
   currency: formData.currency?.trim() || "IDR",
   scope: "personal",
   is_shared: false,

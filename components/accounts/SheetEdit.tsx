@@ -14,6 +14,7 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SelectCurrency } from "../SelectCurrency";
 import { useDeviceStore } from "@/store/useDeviceStore";
+import { getAccountNumberFieldMeta } from "@/lib/accountHelpers";
 import { AccountType, EditAccountPayload } from "@/lib/types/account";
 import {
   Select,
@@ -41,6 +42,7 @@ const SheetEdit = ({
   isLoading = false,
 }: SheetEditProps) => {
   const { isMobile } = useDeviceStore();
+  const numberFieldMeta = getAccountNumberFieldMeta(editForm.type);
   return (
     <>
       <Sheet
@@ -73,20 +75,6 @@ const SheetEdit = ({
               />
             </div>
             <div className="grid gap-3">
-              <Label htmlFor="no">No Rekening</Label>
-              <Input
-                id="no"
-                value={editForm.number ?? ""}
-                onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    number: e.target.value || null,
-                  })
-                }
-                disabled={isLoading}
-              />
-            </div>
-            <div className="grid gap-3">
               <Label htmlFor="tipe">Tipe Rekening</Label>
               <Select
                 value={editForm.type}
@@ -94,6 +82,7 @@ const SheetEdit = ({
                   setEditForm({
                     ...editForm,
                     type: value,
+                    number: value === "cash" ? null : editForm.number,
                   })
                 }
                 disabled={isLoading}
@@ -108,6 +97,24 @@ const SheetEdit = ({
                 </SelectContent>
               </Select>
             </div>
+            {numberFieldMeta.visible && (
+              <div className="grid gap-3">
+                <Label htmlFor="no">{numberFieldMeta.label}</Label>
+                <Input
+                  id="no"
+                  maxLength={50}
+                  value={editForm.number ?? ""}
+                  placeholder={numberFieldMeta.placeholder}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      number: e.target.value || null,
+                    })
+                  }
+                  disabled={isLoading}
+                />
+              </div>
+            )}
             <div className="grid gap-3">
               <Label htmlFor="currency">Mata Uang</Label>
               <SelectCurrency
