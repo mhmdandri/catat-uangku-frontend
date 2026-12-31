@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   ArrowRightLeft,
   Calendar,
@@ -24,6 +24,7 @@ type Props = {
   draft: TransferDraftAction;
   status: ApprovalCardStatus;
   cardIndex?: number;
+  compact?: boolean;
 };
 
 function formatRupiahInput(raw: string) {
@@ -39,11 +40,12 @@ function formatShortRp(amount: number) {
   return `${value}`;
 }
 
-export function TransferApprovalCard({
+function TransferApprovalCardComponent({
   messageId,
   draft,
   status,
   cardIndex = 0,
+  compact = false,
 }: Props) {
   const { user } = useUser();
   const updateCardStatus = useAssistantStore((s) => s.updateCardStatus);
@@ -61,6 +63,41 @@ export function TransferApprovalCard({
   const [submitting, setSubmitting] = useState(false);
 
   const isLocked = status !== "pending";
+
+  const rootClass = compact
+    ? "mt-0 rounded-xl border border-border bg-card p-2.5 shadow-sm"
+    : "mt-2.5 rounded-2xl border border-border bg-card p-3.5 shadow-sm";
+  const headerClass = compact
+    ? "mb-2 flex items-center justify-between gap-2"
+    : "mb-3 flex items-center justify-between gap-2";
+  const badgeClass = compact
+    ? "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+    : "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold";
+  const fieldsClass = compact ? "space-y-1.5 text-xs" : "space-y-2.5 text-xs";
+  const gridClass = compact
+    ? "grid grid-cols-2 gap-1.5"
+    : "grid grid-cols-1 gap-2 sm:grid-cols-2";
+  const labelClass = compact
+    ? "text-[10px] font-medium text-muted-foreground"
+    : "text-[11px] font-medium text-muted-foreground";
+  const iconLabelClass = compact
+    ? "flex items-center gap-1 text-[10px] font-medium text-muted-foreground"
+    : "flex items-center gap-1 text-[11px] font-medium text-muted-foreground";
+  const inputClass = compact
+    ? "w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+    : "w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60";
+  const selectClass = compact
+    ? "w-full min-w-0 rounded-md border bg-background px-2 py-1 text-[11px] text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+    : "w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60";
+  const actionsClass = compact
+    ? "mt-2 flex items-center justify-end gap-1.5"
+    : "mt-3 flex items-center justify-end gap-2";
+  const cancelClass = compact
+    ? "rounded-md border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+    : "rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50";
+  const submitClass = compact
+    ? "inline-flex items-center gap-1 rounded-md bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-45"
+    : "inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-45";
 
   useEffect(() => {
     let cancelled = false;
@@ -150,9 +187,9 @@ export function TransferApprovalCard({
   }
 
   return (
-    <div className="mt-2.5 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-400">
+    <div className={rootClass}>
+      <div className={headerClass}>
+        <span className={`${badgeClass} gap-1 bg-sky-500/15 text-sky-400`}>
           <ArrowRightLeft className="h-3 w-3" />
           Draf Transfer
         </span>
@@ -171,20 +208,20 @@ export function TransferApprovalCard({
         )}
       </div>
 
-      <div className="space-y-2.5 text-xs">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className={fieldsClass}>
+        <div className={gridClass}>
           <label className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">Judul</span>
+            <span className={labelClass}>Judul</span>
             <input
               type="text"
               value={title}
               disabled={isLocked}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">Nominal (Rp)</span>
+            <span className={labelClass}>Nominal (Rp)</span>
             <input
               type="text"
               inputMode="numeric"
@@ -192,14 +229,14 @@ export function TransferApprovalCard({
               disabled={isLocked}
               onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
               placeholder="0"
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground tabular-nums outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={`${inputClass} tabular-nums`}
             />
           </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className={gridClass}>
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <Wallet className="h-3 w-3" />
               Rekening Asal {!fromAccountId && status === "pending" && <span className="text-amber-500">*wajib</span>}
             </span>
@@ -207,7 +244,7 @@ export function TransferApprovalCard({
               value={fromAccountId}
               disabled={isLocked || loadingAccounts}
               onChange={(e) => setFromAccountId(e.target.value)}
-              className={`w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60 ${
+              className={`${selectClass} ${
                 !fromAccountId && status === "pending" ? "border-amber-500/70" : "border-border"
               }`}
             >
@@ -223,7 +260,7 @@ export function TransferApprovalCard({
           </label>
 
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <Wallet className="h-3 w-3" />
               Rekening Tujuan {!toAccountId && status === "pending" && <span className="text-amber-500">*wajib</span>}
             </span>
@@ -231,7 +268,7 @@ export function TransferApprovalCard({
               value={toAccountId}
               disabled={isLocked || loadingAccounts}
               onChange={(e) => setToAccountId(e.target.value)}
-              className={`w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60 ${
+              className={`${selectClass} ${
                 (!toAccountId || sameAccount) && status === "pending"
                   ? "border-amber-500/70"
                   : "border-border"
@@ -255,9 +292,9 @@ export function TransferApprovalCard({
           </p>
         )}
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className={gridClass}>
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <Calendar className="h-3 w-3" />
               Tanggal
             </span>
@@ -266,11 +303,11 @@ export function TransferApprovalCard({
               value={date}
               disabled={isLocked}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             />
           </label>
           <label className="space-y-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className={iconLabelClass}>
               <FileText className="h-3 w-3" />
               Deskripsi
             </span>
@@ -280,19 +317,19 @@ export function TransferApprovalCard({
               disabled={isLocked}
               placeholder="Catatan tambahan (opsional)"
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500 disabled:opacity-60"
+              className={inputClass}
             />
           </label>
         </div>
       </div>
 
       {status === "pending" && (
-        <div className="mt-3 flex items-center justify-end gap-2">
+        <div className={actionsClass}>
           <button
             type="button"
             onClick={handleCancel}
             disabled={submitting}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+            className={cancelClass}
           >
             Batal
           </button>
@@ -300,7 +337,7 @@ export function TransferApprovalCard({
             type="button"
             onClick={handleApprove}
             disabled={!canSubmit}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-45"
+            className={submitClass}
           >
             {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Setujui & Transfer
@@ -310,3 +347,5 @@ export function TransferApprovalCard({
     </div>
   );
 }
+
+export const TransferApprovalCard = memo(TransferApprovalCardComponent);

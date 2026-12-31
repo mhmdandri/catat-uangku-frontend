@@ -24,7 +24,14 @@ interface AssistantStoreState {
   toggleWidget: () => void;
   sendMessage: (
     rawText: string,
-    opts?: { localImageUrl?: string; displayContent?: string }
+    opts?: {
+      localImageUrl?: string;
+      displayContent?: string;
+      /** Langsung tampilkan balasan penuh tanpa efek typewriter (mis. mode panggilan). */
+      skipTypewriter?: boolean;
+      /** Minta backend memakai prompt/addendum khusus mode suara/panggilan. */
+      voiceMode?: boolean;
+    }
   ) => Promise<void>;
   finishStreaming: (messageId: string) => void;
   updateCardStatus: (
@@ -208,6 +215,7 @@ export const useAssistantStore = create<AssistantStoreState>()(
       const response = await post<AssistantChatApiResponse>("/assistant/chat", {
         message: text,
         history: historyPayload,
+        voice_mode: opts?.voiceMode === true,
       });
 
       const fullReply =
@@ -244,13 +252,14 @@ export const useAssistantStore = create<AssistantStoreState>()(
       });
       const assistantId = makeId("assistant");
 
+      const skipTypewriter = opts?.skipTypewriter === true;
       const assistantMsg: AssistantMessage = {
         id: assistantId,
         role: "assistant",
-        content: "",
-        fullContent: fullReply,
+        content: skipTypewriter ? fullReply : "",
+        fullContent: skipTypewriter ? undefined : fullReply,
         emotion,
-        isStreaming: true,
+        isStreaming: !skipTypewriter,
         action: actions[0] ?? null,
         actions,
         cardStatus: actions.length > 0 ? "pending" : undefined,
@@ -265,9 +274,11 @@ export const useAssistantStore = create<AssistantStoreState>()(
       set((state) => ({
         messages: [...state.messages, assistantMsg],
         isLoading: false,
-        aiState: "typing",
+        aiState: skipTypewriter ? null : "typing",
         lastEmotion: emotion,
       }));
+
+      if (skipTypewriter) return;
 
       // Fake streaming (typewriter effect)
       const chars = Array.from(fullReply);

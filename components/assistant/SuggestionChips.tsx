@@ -31,7 +31,7 @@ export function SuggestionChips({
           key={`${prompt}-${idx}`}
           type="button"
           onClick={() => onSelect(prompt)}
-          className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-emerald-500/50 hover:text-foreground"
+          className="shrink-0 rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-emerald-500/50 hover:text-foreground"
         >
           {formatPromptLabel(prompt)}
         </button>

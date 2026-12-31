@@ -55,8 +55,14 @@ export type SpeechRecognitionCallbacks = {
 };
 
 export type SpeechRecognitionSession = {
+  start: () => void;
   stop: () => void;
   abort: () => void;
+};
+
+export type SpeechRecognitionOptions = {
+  /** Biarkan sesi tetap mendengarkan sampai stop() dipanggil (untuk push-to-talk). */
+  continuous?: boolean;
 };
 
 function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
@@ -114,14 +120,15 @@ export function getSpeechErrorMessage(code: string): string {
  * browser (Google), bukan oleh server Natakas. Tidak ada model yang diunduh.
  */
 export function createSpeechRecognitionSession(
-  callbacks: SpeechRecognitionCallbacks
+  callbacks: SpeechRecognitionCallbacks,
+  options: SpeechRecognitionOptions = {}
 ): SpeechRecognitionSession | null {
   const SpeechRecognition = getSpeechRecognitionConstructor();
   if (!SpeechRecognition) return null;
 
   const recognition = new SpeechRecognition();
   recognition.lang = getSpeechLanguage();
-  recognition.continuous = false;
+  recognition.continuous = options.continuous === true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
 
@@ -178,11 +185,14 @@ export function createSpeechRecognitionSession(
     callbacks.onEnd?.();
   };
 
-  // start() bisa melempar error (mis. izin/webview tidak didukung).
-  // Biarkan pemanggil menangkapnya agar bisa menampilkan pesan yang tepat.
-  recognition.start();
-
+  // start() dipanggil terpisah oleh pemanggil setelah referensi sesi
+  // tersimpan, supaya event awal tidak terlewat. start() bisa melempar error
+  // (mis. izin/webview tidak didukung); pemanggil yang menangani pesannya.
   return {
+    start() {
+      if (ended) return;
+      recognition.start();
+    },
     stop() {
       if (ended) return;
       try {
