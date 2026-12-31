@@ -15,13 +15,22 @@ import {
   Camera,
   ImagePlus,
   Loader2,
+  Mic,
   RotateCcw,
   ScanText,
   Send,
   Sparkles,
+  Square,
   X,
 } from "lucide-react";
 import { extractReceiptText, type OcrProgress } from "@/lib/receiptOcr";
+import {
+  createSpeechRecognitionSession,
+  isSpeechToTextSecureContext,
+  isSpeechToTextSupported,
+  MAX_SPEECH_RECORDING_MS,
+  type SpeechRecognitionSession,
+} from "@/lib/speechToText";
 import { toastError } from "@/lib/toast";
 import {
   EMOTION_AVATAR_RING_CLASS,
@@ -46,6 +55,12 @@ type Props = {
   headerActions?: ReactNode;
 };
 
+function formatRecordingDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
 export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const { user } = useUser();
   const buddyConfig = useBuddyStore((s) => s.config);
@@ -67,6 +82,12 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   } | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
+  const [sttSupported, setSttSupported] = useState(false);
+  const [sttSecureContext, setSttSecureContext] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState("");
   const [scanMenuOpen, setScanMenuOpen] = useState(false);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
@@ -74,6 +95,16 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const speechRecognitionRef = useRef<SpeechRecognitionSession | null>(null);
+  const recordingStartedAtRef = useRef(0);
+  const recordingTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setSttSupported(isSpeechToTextSupported());
+      setSttSecureContext(isSpeechToTextSecureContext());
+    });
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -86,6 +117,18 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (recordingTimerRef.current !== null) {
+        window.clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
+      }
+      const session = speechRecognitionRef.current;
+      speechRecognitionRef.current = null;
+      session?.abort();
     };
   }, []);
 
@@ -131,8 +174,10 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     buddyMood
   );
   const isPreparingReply = aiState === "thinking" || aiState === "searching";
+  const isVoiceBusy = isRecording || isTranscribing;
+  const maxRecordingSeconds = Math.ceil(MAX_SPEECH_RECORDING_MS / 1000);
   const headerReaction =
-    !isPreparingReply && !isScanningOcr && latestMessage?.role === "assistant"
+    !isPreparingReply && !isScanningOcr && !isVoiceBusy && latestMessage?.role === "assistant"
       ? latestMessage.isError
         ? "confused"
         : latestMessage.action && latestMessage.cardStatus === "pending"
@@ -149,7 +194,11 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   const statusLabel =
     isScanningOcr || aiState === "searching"
       ? `${buddyConfig.name} lagi baca struk...`
-      : aiState === "thinking"
+      : isRecording
+        ? `${buddyConfig.name} sedang mendengarkan...`
+        : isTranscribing
+          ? `${buddyConfig.name} lagi mengubah suara jadi teks...`
+          : aiState === "thinking"
         ? `${buddyConfig.name} lagi berpikir...`
         : aiState === "typing"
           ? `${buddyConfig.name} lagi mengetik...`
@@ -169,7 +218,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   }
 
   function selectReceiptFile(file: File | null | undefined) {
-    if (!file || isScanningOcr || isLoading) return;
+    if (!file || isScanningOcr || isRecording || isTranscribing || isLoading) return;
     if (!file.type.startsWith("image/")) {
       toastError("File harus berupa gambar (JPG, PNG, atau WebP).");
       return;
@@ -205,8 +254,147 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
     }
   }
 
+  function clearRecordingTimer() {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+  }
+
+  function focusComposerAtEnd() {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const el = inputRef.current;
+        if (!el) return;
+        el.focus();
+        const end = el.value.length;
+        el.setSelectionRange(end, end);
+      });
+    });
+  }
+
+  function appendTranscriptToComposer(text: string) {
+    const cleaned = text.replace(/\s+/g, " ").trim();
+    if (!cleaned) return;
+    setInput((prev) => {
+      const trimmed = prev.trim();
+      return trimmed ? `${trimmed} ${cleaned}` : cleaned;
+    });
+    focusComposerAtEnd();
+  }
+
+  function resetVoiceState() {
+    clearRecordingTimer();
+    speechRecognitionRef.current = null;
+    setIsRecording(false);
+    setRecordingSeconds(0);
+    setIsTranscribing(false);
+    setInterimTranscript("");
+  }
+
+  function stopVoiceRecognition() {
+    const session = speechRecognitionRef.current;
+    if (!session) return;
+    // Hentikan timer dulu supaya stop() tidak dipanggil berulang setiap tick
+    // saat menunggu event onend/teks final dari browser.
+    clearRecordingTimer();
+    // Tetap di state sibuk sampai event onend datang dan teks final masuk.
+    setIsRecording(false);
+    setIsTranscribing(true);
+    session.stop();
+  }
+
+  function cancelVoiceRecognition() {
+    const session = speechRecognitionRef.current;
+    speechRecognitionRef.current = null;
+    session?.abort();
+    resetVoiceState();
+  }
+
+  function startVoiceRecognition() {
+    if (isRecording || isTranscribing || isLoading || isScanningOcr) return;
+    if (!isSpeechToTextSupported()) {
+      toastError(
+        "Browser ini belum mendukung pengenalan suara. Silakan ketik pesanmu ya."
+      );
+      return;
+    }
+    if (!sttSecureContext) {
+      toastError(
+        "Mikrofon hanya bisa dipakai lewat HTTPS atau localhost. Alamat HTTP seperti http://IP-LAN:3000 tidak diizinkan browser untuk mikrofon, jadi popup izin tidak muncul."
+      );
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      toastError(
+        "Pengenalan suara browser butuh koneksi internet. Sambungkan internet atau ketik pesanmu manual ya."
+      );
+      return;
+    }
+
+    clearRecordingTimer();
+    setInterimTranscript("");
+    setRecordingSeconds(0);
+
+    let session: SpeechRecognitionSession | null = null;
+    try {
+      session = createSpeechRecognitionSession({
+        onInterim: (interim) => {
+          if (speechRecognitionRef.current !== session) return;
+          setInterimTranscript(interim);
+        },
+        onFinal: (text) => {
+          if (speechRecognitionRef.current !== session) return;
+          appendTranscriptToComposer(text);
+        },
+        onError: (code, message) => {
+          if (speechRecognitionRef.current !== session) return;
+          console.warn("[STT] Web Speech API error:", code);
+          toastError(message);
+        },
+        onEnd: () => {
+          if (speechRecognitionRef.current !== session) return;
+          resetVoiceState();
+        },
+      });
+    } catch (err) {
+      console.error("[STT] gagal memulai Web Speech API:", err);
+      resetVoiceState();
+      toastError(
+        "Gagal memulai pengenalan suara. Coba lagi atau ketik pesanmu manual ya."
+      );
+      return;
+    }
+
+    if (!session) return;
+    speechRecognitionRef.current = session;
+    recordingStartedAtRef.current = Date.now();
+    setIsRecording(true);
+
+    recordingTimerRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - recordingStartedAtRef.current;
+      setRecordingSeconds(
+        Math.min(
+          Math.ceil(MAX_SPEECH_RECORDING_MS / 1000),
+          Math.floor(elapsed / 1000)
+        )
+      );
+      if (elapsed >= MAX_SPEECH_RECORDING_MS) {
+        stopVoiceRecognition();
+      }
+    }, 250);
+  }
+
+  function toggleVoiceRecognition() {
+    if (isRecording) {
+      stopVoiceRecognition();
+    } else {
+      startVoiceRecognition();
+    }
+  }
+
   function fillComposer(prompt: string) {
-    if (isLoading || isScanningOcr) return;
+    if (isLoading || isScanningOcr || isRecording || isTranscribing) return;
     // Quick prompts only prefill the composer; user must press Send/Enter.
     setInput(prompt);
     requestAnimationFrame(() => {
@@ -219,7 +407,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
   }
 
   async function dispatchComposer() {
-    if (isLoading || isScanningOcr) return;
+    if (isLoading || isScanningOcr || isRecording || isTranscribing) return;
     const note = input.trim();
 
     if (pendingReceipt) {
@@ -344,6 +532,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
             !isLoading &&
             !pendingReceipt &&
             !isScanningOcr &&
+            !isVoiceBusy &&
             Boolean(msg.suggestedPrompts?.length);
 
           return (
@@ -468,6 +657,7 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
       {messages.length <= 1 &&
         !pendingReceipt &&
         !isScanningOcr &&
+        !isVoiceBusy &&
         !isLoading && (
           <SuggestionChips
             prompts={starterPrompts ?? FALLBACK_STARTER_PROMPTS}
@@ -493,6 +683,49 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
               style={{ width: `${ocrProgress.progress}%` }}
             />
           </div>
+        </div>
+      )}
+
+      {/* Voice recording indicator */}
+      {isRecording && (
+        <div className="mx-3 mb-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 font-medium text-rose-400">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+              </span>
+              Mendengarkan...{" "}
+              <span className="tabular-nums">
+                {formatRecordingDuration(recordingSeconds)} /{" "}
+                {formatRecordingDuration(maxRecordingSeconds)}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={cancelVoiceRecognition}
+              className="rounded-md px-2 py-1 text-[11px] font-medium text-rose-300 transition hover:bg-rose-500/15"
+            >
+              Batal
+            </button>
+          </div>
+          {interimTranscript && (
+            <p className="mt-1.5 line-clamp-2 pl-4 text-[11px] italic text-rose-200/90">
+              &ldquo;{interimTranscript}&rdquo;
+            </p>
+          )}
+          <p className="mt-1 pl-4 text-[10px] text-muted-foreground">
+            Diproses oleh layanan pengenalan suara browser, bukan server
+            Natakas.
+          </p>
+        </div>
+      )}
+
+      {/* Voice transcription finishing state */}
+      {isTranscribing && (
+        <div className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+          Menyelesaikan transkripsi...
         </div>
       )}
 
@@ -589,11 +822,13 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
           <button
             type="button"
             onClick={() => setScanMenuOpen((prev) => !prev)}
-            disabled={isLoading || isScanningOcr || !isOnline}
+            disabled={isLoading || isScanningOcr || isVoiceBusy || !isOnline}
             title={
               !isOnline
                 ? "Offline — sambungkan internet dulu untuk scan & kirim"
-                : "Scan struk (Kamera atau File)"
+                : isVoiceBusy
+                  ? "Selesaikan rekaman suara dulu ya"
+                  : "Scan struk (Kamera atau File)"
             }
             aria-label="Scan struk"
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition hover:border-emerald-500/60 hover:text-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
@@ -605,6 +840,41 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
             )}
           </button>
         </div>
+        {sttSupported && (
+          <button
+            type="button"
+            onClick={toggleVoiceRecognition}
+            disabled={isLoading || isScanningOcr || isTranscribing || !isOnline}
+            title={
+              isRecording
+                ? "Selesai bicara"
+                : isTranscribing
+                  ? "Menyelesaikan transkripsi..."
+                  : !sttSecureContext
+                    ? "Mikrofon butuh HTTPS atau localhost (HTTP LAN tidak diizinkan browser)"
+                    : !isOnline
+                      ? "Offline — pengenalan suara browser butuh internet"
+                      : "Bicara ke Nata (pakai pengenalan suara browser)"
+            }
+            aria-label={
+              isRecording ? "Selesai merekam suara" : "Rekam suara untuk Nata"
+            }
+            aria-pressed={isRecording}
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition disabled:cursor-not-allowed disabled:opacity-45 ${
+              isRecording
+                ? "border-rose-500/60 bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
+                : "border-border bg-background text-muted-foreground hover:border-emerald-500/60 hover:text-emerald-400"
+            }`}
+          >
+            {isTranscribing ? (
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
+            ) : isRecording ? (
+              <Square className="h-4 w-4 fill-current" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
+        )}
         <textarea
           ref={inputRef}
           rows={1}
@@ -618,16 +888,25 @@ export function NataAssistantChat({ compact = false, headerActions }: Props) {
             }
           }}
           placeholder={
-            pendingReceipt
-              ? "Catatan opsional..."
-              : `Tanya atau catat transaksi...`
+            isRecording
+              ? "Sedang mendengarkan... tekan tombol merah untuk selesai."
+              : isTranscribing
+                ? "Menyelesaikan transkripsi..."
+                : pendingReceipt
+                  ? "Catatan opsional..."
+                  : `Tanya atau catat transaksi...`
           }
-          disabled={isLoading || isScanningOcr}
+          disabled={isLoading || isScanningOcr || isVoiceBusy}
           className="flex-1 max-h-32 resize-none overflow-y-auto rounded-xl border border-border bg-background px-3.5 py-2 text-sm leading-5 text-foreground placeholder:text-muted-foreground outline-none focus:border-emerald-500 disabled:opacity-60 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         />
         <button
           type="submit"
-          disabled={(!input.trim() && !pendingReceipt) || isLoading || isScanningOcr}
+          disabled={
+            (!input.trim() && !pendingReceipt) ||
+            isLoading ||
+            isScanningOcr ||
+            isVoiceBusy
+          }
           aria-label="Kirim pesan"
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-45"
         >
