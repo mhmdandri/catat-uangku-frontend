@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, LoaderIcon } from "lucide-react";
-import { get, post } from "@/lib/axios";
+import { get, post, put } from "@/lib/axios";
 import { formatMoney } from "@/lib/accountHelpers";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
@@ -41,7 +41,30 @@ export interface TransferFormProps {
   onSuccess?: () => void;
   defaultFromAccountId?: string;
   defaultToAccountId?: string;
+  editTransactionId?: string | null;
 }
+
+const stripTransferTitleSuffix = (rawTitle: string): string => {
+  return rawTitle
+    .trim()
+    .replace(/\s*\(Transfer (Out|In)\)\s*$/i, "")
+    .trim();
+};
+
+const extractTransferUserDescription = (rawDesc?: string | null): string => {
+  if (!rawDesc) return "";
+  const trimmed = rawDesc.trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("transfer ke ") || lower.startsWith("transfer dari ")) {
+    return "";
+  }
+  const suffixMatch = trimmed.match(/\s*\(Transfer (ke|dari) [^)]+\)\s*$/i);
+  if (suffixMatch && suffixMatch.index !== undefined) {
+    return trimmed.slice(0, suffixMatch.index).trim();
+  }
+  return trimmed;
+};
 
 const getTodayDateInput = () => {
   const now = new Date();
@@ -98,7 +121,9 @@ const TransferForm: React.FC<TransferFormProps> = ({
   onSuccess,
   defaultFromAccountId,
   defaultToAccountId,
+  editTransactionId,
 }) => {
+  const isEditMode = Boolean(editTransactionId);
   const { user, isLoading: isUserLoading } = useUser();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -114,15 +139,20 @@ const TransferForm: React.FC<TransferFormProps> = ({
     defaultFromAccountId ?? ""
   );
   const [toAccountId, setToAccountId] = useState(defaultToAccountId ?? "");
+  const [existingCategoryId, setExistingCategoryId] = useState<string | null>(
+    null
+  );
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(getTodayDateInput);
   const userId = user?.data.id;
+  const editId = editTransactionId ?? null;
 
   const resetForm = useCallback(() => {
     setFromAccountId(defaultFromAccountId ?? "");
     setToAccountId(defaultToAccountId ?? "");
+    setExistingCategoryId(null);
     setTitle("");
     setAmount("");
     setDescription("");
@@ -131,8 +161,10 @@ const TransferForm: React.FC<TransferFormProps> = ({
   }, [defaultFromAccountId, defaultToAccountId]);
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-  if (isOpen !== prevIsOpen) {
+  const [prevEditId, setPrevEditId] = useState<string | null>(editId);
+  if (isOpen !== prevIsOpen || (isOpen && editId !== prevEditId)) {
     setPrevIsOpen(isOpen);
+    setPrevEditId(editId);
     if (isOpen) {
       resetForm();
       setIsLoadingData(true);
@@ -151,7 +183,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
     let cancelled = false;
     (async () => {
       try {
-        const [accRes, catRes, grpRes] = await Promise.all([
+        const [accRes, catRes, grpRes, transferDetail] = await Promise.all([
           get<AccountListResponse>(`/accounts/user/${userId}`),
           get<{ data: Category[] }>("/categories").catch(() => ({
             data: [] as Category[],
@@ -159,21 +191,47 @@ const TransferForm: React.FC<TransferFormProps> = ({
           get<GroupListResponse>(`/groups/user/${userId}`).catch(() => ({
             data: [] as Group[],
           })),
+          editId
+            ? get<TransferResponse>(`/transactions/transfer/${editId}`)
+            : Promise.resolve(null),
         ]);
         if (cancelled) return;
-        const activeAccounts = (accRes.data ?? []).filter(
-          (acc) => acc.is_active
+
+        const existingFromId =
+          transferDetail?.expense_transaction?.transaction_lines?.[0]
+            ?.account_id ?? "";
+        const existingToId =
+          transferDetail?.income_transaction?.transaction_lines?.[0]
+            ?.account_id ?? "";
+
+        const selectableAccounts = (accRes.data ?? []).filter(
+          (acc) =>
+            acc.is_active ||
+            acc.id === existingFromId ||
+            acc.id === existingToId
         );
-        setAccounts(activeAccounts);
+        setAccounts(selectableAccounts);
         setCategories(catRes.data ?? []);
         setGroups(grpRes.data ?? []);
+
+        if (transferDetail) {
+          const expTx = transferDetail.expense_transaction;
+          setFromAccountId(existingFromId);
+          setToAccountId(existingToId);
+          setExistingCategoryId(expTx.category_id ?? null);
+          setTitle(stripTransferTitleSuffix(expTx.title ?? ""));
+          setAmount(String(Math.abs(expTx.total_amount ?? 0)));
+          setDate(expTx.date || getTodayDateInput());
+          setDescription(extractTransferUserDescription(expTx.description));
+        }
       } catch (error) {
         if (cancelled) return;
         setLoadError(
           getFriendlyErrorMessage(error, {
             context: "transfer",
-            fallback:
-              "Gagal memuat data rekening dan kategori. Silakan coba lagi.",
+            fallback: editId
+              ? "Gagal memuat detail transfer. Pastikan Anda memiliki akses ke kedua rekening transfer ini."
+              : "Gagal memuat data rekening dan kategori. Silakan coba lagi.",
           })
         );
       } finally {
@@ -183,7 +241,7 @@ const TransferForm: React.FC<TransferFormProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, isUserLoading, reloadKey, userId]);
+  }, [editId, isOpen, isUserLoading, reloadKey, userId]);
 
   const effectiveLoadError =
     loadError ?? (!isUserLoading && !userId ? "Pengguna tidak ditemukan" : null);
@@ -274,12 +332,14 @@ const TransferForm: React.FC<TransferFormProps> = ({
       return;
     }
 
+    const resolvedCategoryId = isEditMode
+      ? existingCategoryId ?? defaultTransferCategory?.id
+      : defaultTransferCategory?.id;
+
     const payload: TransferRequest = {
       from_account_id: fromAccountId,
       to_account_id: toAccountId,
-      ...(defaultTransferCategory
-        ? { category_id: defaultTransferCategory.id }
-        : {}),
+      ...(resolvedCategoryId ? { category_id: resolvedCategoryId } : {}),
       title: trimmedTitle,
       total_amount: numericAmount,
       ...(description.trim() ? { description: description.trim() } : {}),
@@ -288,32 +348,42 @@ const TransferForm: React.FC<TransferFormProps> = ({
 
     setIsSubmitting(true);
     try {
-      await post<TransferResponse, TransferRequest>(
-        "/transactions/transfer",
-        payload
-      );
-      const shortAmount =
-        numericAmount >= 1_000_000
-          ? `${(numericAmount / 1_000_000).toFixed(1).replace(/\.0$/, "")}jt`
-          : numericAmount >= 1_000
-            ? `${Math.round(numericAmount / 1_000)}rb`
-            : `${Math.round(numericAmount)}`;
-      useBuddyStore.getState().triggerReaction({
-        type: "transfer",
-        tag: "Transfer Berhasil",
-        message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
-        burstType: "transfer",
-        burstLabel: `⇄ Rp${shortAmount}`,
-        durationMs: 2600,
-      });
-      toastSuccess("Transfer berhasil");
+      if (isEditMode && editId) {
+        await put<TransferResponse, TransferRequest>(
+          `/transactions/transfer/${editId}`,
+          payload
+        );
+        toastSuccess("Transfer berhasil diperbarui (Transfer Out & In tersinkron)");
+      } else {
+        await post<TransferResponse, TransferRequest>(
+          "/transactions/transfer",
+          payload
+        );
+        const shortAmount =
+          numericAmount >= 1_000_000
+            ? `${(numericAmount / 1_000_000).toFixed(1).replace(/\.0$/, "")}jt`
+            : numericAmount >= 1_000
+              ? `${Math.round(numericAmount / 1_000)}rb`
+              : `${Math.round(numericAmount)}`;
+        useBuddyStore.getState().triggerReaction({
+          type: "transfer",
+          tag: "Transfer Berhasil",
+          message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
+          burstType: "transfer",
+          burstLabel: `⇄ Rp${shortAmount}`,
+          durationMs: 2600,
+        });
+        toastSuccess("Transfer berhasil");
+      }
       resetForm();
       onClose();
       onSuccess?.();
     } catch (error) {
       const friendly = getFriendlyErrorMessage(error, {
         context: "transfer",
-        fallback: "Gagal melakukan transfer. Silakan coba lagi.",
+        fallback: isEditMode
+          ? "Gagal memperbarui transfer. Silakan coba lagi."
+          : "Gagal melakukan transfer. Silakan coba lagi.",
       });
       setSubmitError(friendly);
       toastError(friendly);
@@ -337,11 +407,12 @@ const TransferForm: React.FC<TransferFormProps> = ({
         <DialogHeader className="border-b border-border px-5 py-4 text-left">
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="h-5 w-5 text-emerald-600" />
-            Transfer Antar Rekening
+            {isEditMode ? "Edit Transfer Antar Rekening" : "Transfer Antar Rekening"}
           </DialogTitle>
           <DialogDescription>
-            Pindahkan saldo antar rekening pribadi maupun grup yang dapat Anda
-            akses.
+            {isEditMode
+              ? "Perubahan akan otomatis memperbarui transaksi Transfer Out dan Transfer In secara bersamaan."
+              : "Pindahkan saldo antar rekening pribadi maupun grup yang dapat Anda akses."}
           </DialogDescription>
         </DialogHeader>
 
@@ -542,7 +613,11 @@ const TransferForm: React.FC<TransferFormProps> = ({
               className="w-full sm:w-auto bg-emerald-600 text-white hover:bg-emerald-700"
             >
               {isSubmitting && <LoaderIcon className="h-4 w-4 animate-spin" />}
-              {isSubmitting ? "Memproses..." : "Kirim Transfer"}
+              {isSubmitting
+                ? "Memproses..."
+                : isEditMode
+                  ? "Simpan Perubahan"
+                  : "Kirim Transfer"}
             </Button>
           </DialogFooter>
         </form>

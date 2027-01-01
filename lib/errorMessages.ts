@@ -407,7 +407,7 @@ function matchContextMessage(
         status === 403 ||
         includesAny(lowerRaw, ["akses", "forbidden", "member", "anggota"])
       ) {
-        return "Anda tidak memiliki akses ke rekening grup ini.";
+        return "Anda tidak memiliki akses ke salah satu rekening pada transfer ini.";
       }
       return null;
     }

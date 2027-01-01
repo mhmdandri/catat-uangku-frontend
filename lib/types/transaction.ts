@@ -43,6 +43,7 @@ export type Transaction = {
   total_amount: number;
   scope: Scope;
   is_transfer: boolean;
+  transfer_id?: string | null;
   description?: string | null;
   category: CategoryMini;
   transaction_lines?: TransactionLine[];

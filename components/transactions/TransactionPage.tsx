@@ -559,8 +559,16 @@ export default function TransactionPage({
       {showModalDelete && (
         <DialogDelete
           open={showModalDelete}
-          title="Hapus Transaksi"
-          description="Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan."
+          title={
+            selectedTransaction?.is_transfer
+              ? "Hapus Transaksi Transfer"
+              : "Hapus Transaksi"
+          }
+          description={
+            selectedTransaction?.is_transfer
+              ? "Apakah Anda yakin ingin menghapus transaksi transfer ini? Kedua sisi transaksi (Transfer Out dan Transfer In) akan ikut terhapus."
+              : "Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan."
+          }
           onClose={() => setShowModalDelete(false)}
           onDelete={() => handleDelete(selectedTransactionId!)}
         />

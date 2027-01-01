@@ -763,13 +763,25 @@ export default function GroupDetailView({ groupId }: Props) {
       return { title: "", description: "", confirmLabel: "Hapus" };
     }
     switch (confirmDialog.kind) {
-      case "deleteTransaction":
+      case "deleteTransaction": {
+        const targetTx = transactions.find(
+          (tx) => tx.id === confirmDialog.transactionId
+        );
+        if (targetTx?.is_transfer) {
+          return {
+            title: "Hapus Transaksi Transfer",
+            description:
+              "Apakah Anda yakin ingin menghapus transaksi transfer ini? Kedua sisi transaksi (Transfer Out dan Transfer In) akan ikut terhapus.",
+            confirmLabel: "Hapus",
+          };
+        }
         return {
           title: "Hapus Transaksi",
           description:
             "Apakah Anda yakin ingin menghapus transaksi grup ini? Saldo rekening akan otomatis disesuaikan.",
           confirmLabel: "Hapus",
         };
+      }
       case "deleteGroup":
         return {
           title: "Hapus Grup",
@@ -796,7 +808,7 @@ export default function GroupDetailView({ groupId }: Props) {
         };
       }
     }
-  }, [confirmDialog]);
+  }, [confirmDialog, transactions]);
 
   const refreshFromFirstPage = useCallback(() => {
     setTxPage(1);

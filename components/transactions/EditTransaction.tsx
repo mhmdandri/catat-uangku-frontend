@@ -34,6 +34,7 @@ import {
 import type { Account, AccountListResponse } from "@/lib/types/account";
 import ExpenseForm from "./ExpenseForm";
 import IncomeForm from "./IncomeForm";
+import TransferForm from "./TransferForm";
 import AddCategoryModal from "../categories/AddCategoryModal";
 import DialogDelete from "../DialogDelete";
 
@@ -64,7 +65,7 @@ interface EditTransactionProps {
   isGroupAdmin?: boolean;
 }
 
-const EditTransaction = ({
+const EditRegularTransaction = ({
   open,
   transaction,
   onClose,
@@ -576,6 +577,20 @@ const EditTransaction = ({
       </Sheet>
     </>
   );
+};
+
+const EditTransaction = (props: EditTransactionProps) => {
+  if (props.transaction?.is_transfer) {
+    return (
+      <TransferForm
+        isOpen={props.open}
+        editTransactionId={props.transaction.id}
+        onClose={props.onClose}
+        onSuccess={props.onSubmit}
+      />
+    );
+  }
+  return <EditRegularTransaction {...props} />;
 };
 
 export default EditTransaction;
