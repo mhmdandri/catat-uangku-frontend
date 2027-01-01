@@ -48,15 +48,14 @@ export function NataFloatingWidget() {
     return () => document.removeEventListener("pointerdown", dismiss, true);
   }, [bubbleVisible]);
 
-  // Mobile: tampil 5 detik lalu hilang. Desktop: tampil 5 detik, hilang,
-  // lalu muncul lagi setelah 45 detik (looping).
+  // Desktop: tampil 5 detik, hilang, lalu muncul lagi setelah 45 detik (looping).
+  // Mobile: avatar & bubble Nata AI sudah dipindahkan ke tab tengah BottomTabs.
   useEffect(() => {
-    if (isOpen || isFabMenuOpen) return;
+    if (!isDesktopViewport || isOpen || isFabMenuOpen) return;
     if (bubbleVisible) {
       const timer = window.setTimeout(() => setBubbleVisible(false), 5000);
       return () => window.clearTimeout(timer);
     }
-    if (!isDesktopViewport) return;
     const timer = window.setTimeout(() => setBubbleVisible(true), 45000);
     return () => window.clearTimeout(timer);
   }, [bubbleVisible, isDesktopViewport, isOpen, isFabMenuOpen]);
@@ -65,17 +64,6 @@ export function NataFloatingWidget() {
   if (pathname?.startsWith("/dashboard/assistant")) {
     return null;
   }
-
-  // On mobile, some dashboard pages show the "+" FAB at the bottom-right above BottomTabs
-  const hasMobileFab =
-    pathname === "/dashboard" ||
-    pathname?.startsWith("/dashboard/transactions") ||
-    pathname?.startsWith("/dashboard/accounts") ||
-    pathname?.startsWith("/dashboard/groups");
-
-  const mobileBottomClass = hasMobileFab
-    ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
-    : "bottom-[calc(5.25rem+env(safe-area-inset-bottom))]";
 
   return (
     <>
@@ -124,9 +112,8 @@ export function NataFloatingWidget() {
         </>
       )}
 
-      <div
-        className={`fixed right-4 z-50 flex flex-col items-end gap-2 ${mobileBottomClass} lg:bottom-6 lg:right-6 lg:flex-row lg:items-center`}
-      >
+      {/* Floating trigger hanya di desktop; di mobile sudah menyatu di tab tengah BottomTabs */}
+      <div className="fixed bottom-6 right-6 z-50 hidden flex-row items-center gap-2 lg:flex">
         {!isOpen && !isFabMenuOpen && (
           <span
             aria-hidden="true"
@@ -138,8 +125,7 @@ export function NataFloatingWidget() {
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
             Ask Nata AI
-            <span className="absolute -bottom-1 right-5 h-2.5 w-2.5 rotate-45 border-b border-r border-emerald-500/40 bg-card lg:hidden" />
-            <span className="absolute -right-1 top-1/2 hidden h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-r border-t border-emerald-500/40 bg-card lg:block" />
+            <span className="absolute -right-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-r border-t border-emerald-500/40 bg-card" />
           </span>
         )}
 
@@ -149,7 +135,7 @@ export function NataFloatingWidget() {
           aria-label={isOpen ? "Tutup Nata AI" : "Buka Nata AI"}
           aria-expanded={isOpen}
           title={isOpen ? "Tutup Nata AI" : "Buka Nata AI"}
-          className={`relative flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] border-emerald-500 bg-card shadow-lg transition hover:scale-105 active:scale-95 ${isOpen || isFabMenuOpen ? "hidden lg:flex" : ""} ${isOpen ? "ring-4 ring-emerald-500/25" : ""} lg:h-14 lg:w-14`}
+          className={`relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] border-emerald-500 bg-card shadow-lg transition hover:scale-105 active:scale-95 ${isOpen ? "ring-4 ring-emerald-500/25" : ""}`}
         >
           <NataBuddyAvatar
             config={buddyConfig}

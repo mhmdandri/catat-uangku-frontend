@@ -78,9 +78,9 @@ export function NotificationBellPopover() {
               : "Notifikasi"
           }
           title="Notifikasi"
-          className="relative h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-full border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:bg-white/5"
+          className="relative size-9 sm:size-10 shrink-0 rounded-full border-gray-300 bg-white p-0 text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:bg-white/5"
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="size-4" />
           {unreadCount > 0 && (
             <span
               aria-hidden="true"

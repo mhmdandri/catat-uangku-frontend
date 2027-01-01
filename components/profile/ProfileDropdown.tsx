@@ -43,13 +43,13 @@ export function ProfileDropdown({
         sizes="40px"
         className={
           variant === "icon"
-            ? "h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover"
-            : "h-10 w-10 rounded-full object-cover"
+            ? "size-full rounded-full object-cover"
+            : "size-10 rounded-full object-cover"
         }
         fallbackClassName={
           variant === "icon"
-            ? "flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-600 text-white"
-            : "flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white"
+            ? "flex size-full items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold leading-none text-white"
+            : "flex size-10 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold leading-none text-white"
         }
       />
       {variant === "full" && (
@@ -67,7 +67,8 @@ export function ProfileDropdown({
       <DropdownMenuTrigger asChild>
         {variant === "icon" ? (
           <button
-            className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-border bg-card overflow-hidden disabled:cursor-not-allowed disabled:opacity-60"
+            type="button"
+            className="flex size-9 sm:size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-300 bg-card p-0 shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700"
             data-guide-target="profile-menu"
             aria-label="Menu akun"
             disabled={isLoggingOut}
@@ -89,7 +90,9 @@ export function ProfileDropdown({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align={align}
-        className="w-52 bg-card text-foreground border border-border"
+        sideOffset={8}
+        collisionPadding={16}
+        className="z-[60] w-52 rounded-xl border border-border bg-card text-foreground shadow-lg"
       >
         <DropdownMenuLabel className="min-w-0">
           <div className="truncate">{displayName}</div>

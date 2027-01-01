@@ -355,7 +355,7 @@ export function Navbar({
             ) : null}
           </div>
           {showNataBuddy && !isLoading && userData && (
-            <div className="flex shrink-0 items-center justify-center px-1 sm:px-2 lg:absolute lg:left-1/2 lg:-translate-x-1/2">
+            <div className="hidden shrink-0 items-center justify-center px-2 lg:flex lg:absolute lg:left-1/2 lg:-translate-x-1/2">
               <NataHeaderBuddy />
             </div>
           )}
@@ -411,13 +411,13 @@ export function Navbar({
               </div>
             )}
             {isLoading || !userData ? (
-              <Skeleton className="h-9 w-9 sm:h-10 sm:w-10 rounded-full" />
+              <Skeleton className="size-9 sm:size-10 shrink-0 rounded-full" />
             ) : (
               <NotificationBellPopover />
             )}
-            <div className="lg:hidden">
+            <div className="flex shrink-0 items-center lg:hidden">
               {isLoading || !userData ? (
-                <Skeleton className="h-9 w-9 sm:h-10 sm:w-10 rounded-full" />
+                <Skeleton className="size-9 sm:size-10 shrink-0 rounded-full" />
               ) : (
                 <ProfileDropdown
                   user={userData}

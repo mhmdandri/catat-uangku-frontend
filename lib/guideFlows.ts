@@ -23,6 +23,15 @@ export const GUIDE_FLOWS: Record<string, GuideFlow> = {
         route: "/dashboard/reports",
       },
     ],
+    mobileSteps: [
+      { target: "nav-more", label: "Buka menu Lainnya" },
+      { target: "nav-reports", label: "Pilih menu Laporan" },
+      {
+        target: "export-csv",
+        label: "Klik Export CSV",
+        route: "/dashboard/reports",
+      },
+    ],
   },
   add_expense: {
     id: "add_expense",
@@ -215,7 +224,8 @@ export const GUIDE_FLOWS: Record<string, GuideFlow> = {
       },
     ],
     mobileSteps: [
-      { target: "nav-groups", label: "Buka menu Grup" },
+      { target: "nav-more", label: "Buka menu Lainnya" },
+      { target: "nav-groups", label: "Pilih menu Grup" },
       { target: "fab-open", label: "Ketuk tombol +", route: "/dashboard/groups" },
       {
         target: "fab-option-add-group",
@@ -238,6 +248,25 @@ export const GUIDE_FLOWS: Record<string, GuideFlow> = {
     id: "split_bill",
     steps: [
       { target: "nav-split-bills", label: "Buka menu Split Bill" },
+      {
+        target: "create-split-bill",
+        label: "Klik Buat Split Bill",
+        route: "/dashboard/split-bills",
+      },
+      {
+        target: "split-bill-fields",
+        label: "Isi judul, tanggal & anggota tagihan",
+        route: "/dashboard/split-bills",
+      },
+      {
+        target: "split-bill-save",
+        label: "Klik Simpan Split Bill",
+        route: "/dashboard/split-bills",
+      },
+    ],
+    mobileSteps: [
+      { target: "nav-more", label: "Buka menu Lainnya" },
+      { target: "nav-split-bills", label: "Pilih menu Split Bill" },
       {
         target: "create-split-bill",
         label: "Klik Buat Split Bill",
