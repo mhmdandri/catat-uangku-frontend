@@ -1,6 +1,6 @@
 "use client";
 
-import { Edit, Trash2 } from "lucide-react";
+import { Edit, Trash2, Users } from "lucide-react";
 import type { Transaction } from "@/lib/types/transaction";
 import CategoryIcon from "@/components/ui/CategoryIcon";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ type Props = {
   onDelete?: (id: string) => void;
   isLoading?: boolean;
   isActionDisabled?: boolean;
+  className?: string;
 };
 
 /** Renders a symmetric mobile-first card list for personal and filtered transactions. */
@@ -21,13 +22,14 @@ export default function TransactionMobileList({
   onDelete,
   isLoading = false,
   isActionDisabled = false,
+  className = "space-y-2.5 px-3.5 sm:px-6 md:hidden",
 }: Props) {
   if (!isLoading && transactions.length === 0) {
     return null;
   }
 
   return (
-    <div className="space-y-2.5 px-3.5 sm:px-6 md:hidden">
+    <div className={className}>
       {isLoading
         ? Array.from({ length: 4 }).map((_, idx) => (
             <div
@@ -54,13 +56,14 @@ export default function TransactionMobileList({
               .filter(Boolean)
               .join(" • ");
             const isIncome = t.type === "income";
+            const isGroup = t.scope === "group" || Boolean(t.group_id);
 
             return (
               <div
                 key={t.id}
                 className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-3.5"
               >
-                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <CategoryIcon
                     iconName={t.category?.icon}
                     color={t.category?.color}
@@ -77,6 +80,16 @@ export default function TransactionMobileList({
                       {meta}
                     </p>
                   </div>
+
+                  {isGroup && (
+                    <span
+                      title="Transaksi Grup"
+                      aria-label="Transaksi Grup"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                    >
+                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 sm:shrink-0 sm:justify-end sm:gap-3 sm:border-t-0 sm:pt-0">

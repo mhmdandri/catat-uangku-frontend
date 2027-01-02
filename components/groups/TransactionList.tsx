@@ -78,7 +78,7 @@ export default function TransactionList({
   }, [filterType, onFilterTypeChange, transactions]);
 
   return (
-    <Card className="gap-4 py-4 shadow-sm sm:gap-5 sm:py-6">
+    <Card className="flex h-full flex-col gap-4 py-4 shadow-sm sm:gap-5 sm:py-6">
       <CardHeader className="flex w-full flex-col items-stretch gap-3 px-4 sm:px-6">
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-2 sm:justify-start">
@@ -182,7 +182,7 @@ export default function TransactionList({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-2.5 px-4 sm:space-y-3 sm:px-6">
+      <CardContent className="flex flex-1 flex-col gap-2.5 px-4 sm:gap-3 sm:px-6">
         {isLoading ? (
           Array.from({ length: 4 }).map((_, idx) => (
             <div
@@ -203,7 +203,7 @@ export default function TransactionList({
             </div>
           ))
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
             <p>
               {trimmedSearch
                 ? `Tidak ada transaksi yang cocok dengan "${trimmedSearch}"`
@@ -322,6 +322,7 @@ export default function TransactionList({
             itemLabel="transaksi"
             isDisabled={isActionDisabled}
             onPageChange={onPageChange}
+            className="mt-auto pt-1"
           />
         )}
       </CardContent>

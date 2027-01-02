@@ -19,6 +19,7 @@ import {
 } from "../dashboard/CategoryChart";
 import TitleCard from "../dashboard/TitleCard";
 import { Button } from "../ui/button";
+import { ScrollArea } from "../ui/scroll-area";
 import {
   FloatingActionMenu,
   type FloatingActionMenuOption,
@@ -1010,8 +1011,8 @@ export default function GroupDetailView({ groupId }: Props) {
 
         {/* Group Shared Accounts & Expense Donut Chart */}
         <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
-            <div className="mb-3 sm:mb-4 flex items-center justify-between gap-2">
+          <div className="flex flex-col rounded-xl border border-border bg-card p-4 sm:p-6 shadow-sm">
+            <div className="mb-3 sm:mb-4 flex shrink-0 items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-emerald-600" />
                 <h3 className="text-base sm:text-lg text-foreground">
@@ -1032,43 +1033,45 @@ export default function GroupDetailView({ groupId }: Props) {
             </div>
 
             {groupAccounts.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+              <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
                 Belum ada rekening grup. Tambahkan minimal 1 rekening grup agar
                 anggota dapat mencatat transaksi grup.
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {groupAccounts.map((acc) => {
-                  const style =
-                    accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
-                  const Icon = style.icon;
-                  return (
-                    <div
-                      key={acc.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border/80 p-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <div
-                          className={`shrink-0 rounded-lg p-2 ${style.color}`}
-                        >
-                          <Icon className="h-4 w-4 text-white" />
+              <ScrollArea className="w-full [&_[data-slot=scroll-area-viewport]]:max-h-[260px] [&_[data-slot=scroll-area-viewport]>div]:!block">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {groupAccounts.map((acc) => {
+                    const style =
+                      accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
+                    const Icon = style.icon;
+                    return (
+                      <div
+                        key={acc.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border/80 p-3"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div
+                            className={`shrink-0 rounded-lg p-2 ${style.color}`}
+                          >
+                            <Icon className="h-4 w-4 text-white" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-foreground">
+                              {acc.name}
+                            </p>
+                            <p className="text-xs text-muted-foreground uppercase">
+                              {acc.type}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-foreground">
-                            {acc.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground uppercase">
-                            {acc.type}
-                          </p>
-                        </div>
+                        <p className="shrink-0 text-sm font-semibold text-foreground">
+                          {formatMoney(acc.balance ?? 0, acc.currency || "IDR")}
+                        </p>
                       </div>
-                      <p className="shrink-0 text-sm font-semibold text-foreground">
-                        {formatMoney(acc.balance ?? 0, acc.currency || "IDR")}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
             )}
           </div>
 
@@ -1084,7 +1087,7 @@ export default function GroupDetailView({ groupId }: Props) {
 
         {/* Main Grid: Transactions + Members */}
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">
+          <div className="flex min-w-0 flex-col lg:col-span-2">
             <TransactionList
               transactions={transactions}
               memberNameByUserId={memberNameByUserId}
@@ -1113,7 +1116,7 @@ export default function GroupDetailView({ groupId }: Props) {
             />
           </div>
 
-          <div className="min-w-0 lg:col-span-1">
+          <div className="flex min-w-0 flex-col lg:col-span-1">
             <MemberList
               members={members}
               currentUserId={user?.data?.id}
