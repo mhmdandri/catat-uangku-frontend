@@ -1,6 +1,7 @@
 import { LoaderIcon, X } from "lucide-react";
 import React, { useState } from "react";
 import { SelectCurrency } from "../SelectCurrency";
+import { AccountProviderPicker } from "./AccountProviderPicker";
 import {
   Select,
   SelectContent,
@@ -14,6 +15,7 @@ import {
   getCurrencyInputConfig,
   parseCurrencyInput,
 } from "@/lib/accountHelpers";
+import { getFinLogoByCode, type FinLogoCatalogItem } from "@/lib/finLogos";
 import { AddAccountFormData, AccountType } from "@/lib/types/account";
 
 interface AddAccountModalProps {
@@ -68,12 +70,27 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
     });
   };
 
+  const handleProviderChange = (provider: FinLogoCatalogItem | null) => {
+    const prevProviderName = getFinLogoByCode(formData.provider_code)?.name;
+    const currentName = formData.name.trim();
+    const shouldAutoFillName =
+      provider !== null &&
+      (currentName === "" ||
+        (prevProviderName !== undefined && currentName === prevProviderName));
+
+    onChange({
+      ...formData,
+      provider_code: provider?.slug ?? null,
+      name: shouldAutoFillName ? provider.name : formData.name,
+    });
+  };
+
   return (
     <div
       data-guide-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 sm:p-6"
     >
-      <div className="w-full max-w-sm sm:max-w-md rounded-xl bg-card border border-border p-5 sm:p-6">
+      <div className="max-h-[92vh] w-full max-w-sm sm:max-w-md overflow-y-auto rounded-xl bg-card border border-border p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-xl text-foreground">Tambah Rekening Baru</h3>
           <button
@@ -86,62 +103,91 @@ const AddAccountForm: React.FC<Omit<AddAccountModalProps, "open">> = ({
           </button>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
-          <div data-guide-target="account-fields">
-            <label
-              htmlFor="nama"
-              className="mb-2 block text-sm text-muted-foreground"
-            >
-              Nama Rekening
-            </label>
-            <input
-              id="nama"
-              type="text"
-              value={formData.name}
-              onChange={(e) => onChange({ ...formData, name: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-foreground px-4 py-2.5 sm:py-2 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              placeholder="Contoh: BCA - Main"
-              disabled={isLoading}
-              required
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="type"
-              className="mb-2 block text-sm text-muted-foreground"
-            >
-              Tipe Rekening
-            </label>
-            <Select
-              name="type"
-              value={formData.type}
-              onValueChange={(value) => {
-                const nextType = value as AccountType;
-                onChange({
-                  ...formData,
-                  type: nextType,
-                  number: nextType === "cash" ? "" : formData.number,
-                });
-              }}
-              disabled={isLoading}
-            >
-              <SelectTrigger
-                id="type"
-                className="w-full h-auto min-h-11 sm:min-h-10 py-2.5 sm:py-2"
+          <div data-guide-target="account-fields" className="space-y-4">
+            <div>
+              <label
+                htmlFor="type"
+                className="mb-2 block text-sm text-muted-foreground"
               >
-                <SelectValue placeholder="Pilih tipe rekening" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="bank" className="py-2.5 sm:py-2">
-                  Bank
-                </SelectItem>
-                <SelectItem value="e-wallet" className="py-2.5 sm:py-2">
-                  E-Wallet
-                </SelectItem>
-                <SelectItem value="cash" className="py-2.5 sm:py-2">
-                  Cash
-                </SelectItem>
-              </SelectContent>
-            </Select>
+                Tipe Rekening
+              </label>
+              <Select
+                name="type"
+                value={formData.type}
+                onValueChange={(value) => {
+                  const nextType = value as AccountType;
+                  const typeChanged = nextType !== formData.type;
+                  onChange({
+                    ...formData,
+                    type: nextType,
+                    provider_code: typeChanged ? null : formData.provider_code,
+                    number: nextType === "cash" ? "" : formData.number,
+                  });
+                }}
+                disabled={isLoading}
+              >
+                <SelectTrigger
+                  id="type"
+                  className="w-full h-auto min-h-11 sm:min-h-10 py-2.5 sm:py-2"
+                >
+                  <SelectValue placeholder="Pilih tipe rekening" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bank" className="py-2.5 sm:py-2">
+                    Bank
+                  </SelectItem>
+                  <SelectItem value="e-wallet" className="py-2.5 sm:py-2">
+                    E-Wallet
+                  </SelectItem>
+                  <SelectItem value="cash" className="py-2.5 sm:py-2">
+                    Cash
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {formData.type !== "cash" && (
+              <div>
+                <label
+                  htmlFor="provider"
+                  className="mb-2 block text-sm text-muted-foreground"
+                >
+                  {formData.type === "bank" ? "Pilih Bank" : "Pilih E-Wallet"}
+                </label>
+                <AccountProviderPicker
+                  id="provider"
+                  accountType={formData.type}
+                  value={formData.provider_code}
+                  onChange={handleProviderChange}
+                  disabled={isLoading}
+                />
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="nama"
+                className="mb-2 block text-sm text-muted-foreground"
+              >
+                Nama Rekening
+              </label>
+              <input
+                id="nama"
+                type="text"
+                value={formData.name}
+                onChange={(e) => onChange({ ...formData, name: e.target.value })}
+                className="w-full rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-foreground px-4 py-2.5 sm:py-2 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                placeholder={
+                  formData.type === "e-wallet"
+                    ? "Contoh: GoPay - Harian"
+                    : formData.type === "cash"
+                      ? "Contoh: Dompet Tunai"
+                      : "Contoh: BCA - Main"
+                }
+                disabled={isLoading}
+                required
+              />
+            </div>
           </div>
 
           {numberFieldMeta.visible && (

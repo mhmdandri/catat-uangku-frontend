@@ -11,9 +11,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { AccountLogo } from "../ui/AccountLogo";
+import type { AccountType } from "@/lib/types/account";
 
 interface IncomeFormProps {
-  accounts: { id: string; name: string; currency?: string | null }[];
+  accounts: {
+    id: string;
+    name: string;
+    type?: AccountType;
+    provider_code?: string | null;
+    currency?: string | null;
+  }[];
   isAccountsLoading: boolean;
   accountsError: string | null;
   isAccountFieldDisabled: boolean;
@@ -68,7 +76,14 @@ const IncomeForm = ({
               <SelectContent>
                 {accounts.map((account) => (
                   <SelectItem key={account.id} value={account.id}>
-                    {account.name}
+                    <span className="inline-flex items-center gap-2">
+                      <AccountLogo
+                        type={account.type ?? "bank"}
+                        providerCode={account.provider_code}
+                        size="xs"
+                      />
+                      <span>{account.name}</span>
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>

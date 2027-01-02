@@ -37,6 +37,7 @@ import EditTransaction from "../transactions/EditTransaction";
 import TransferForm from "../transactions/TransferForm";
 import TransactionDateFilterDialog from "../transactions/TransactionDateFilterDialog";
 import { AddAccountModal } from "../accounts/AddAccountModal";
+import { AccountLogo } from "../ui/AccountLogo";
 import DialogDelete from "../DialogDelete";
 import { useUser } from "../providers/UserProvider";
 import { useModalStore } from "@/store/useModalStore";
@@ -46,7 +47,6 @@ import { toastError, toastSuccess } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
 import { siteConfig } from "@/lib/site";
 import {
-  accountTypeStyles,
   createInitialAccountForm,
   formatMoney,
 } from "@/lib/accountHelpers";
@@ -684,6 +684,10 @@ export default function GroupDetailView({ groupId }: Props) {
         group_id: groupId,
         name: accountForm.name.trim(),
         type: accountForm.type,
+        provider_code:
+          accountForm.type === "cash"
+            ? null
+            : accountForm.provider_code?.trim() || null,
         number:
           accountForm.type === "cash"
             ? null
@@ -1041,20 +1045,17 @@ export default function GroupDetailView({ groupId }: Props) {
               <ScrollArea className="w-full [&_[data-slot=scroll-area-viewport]]:max-h-[260px] [&_[data-slot=scroll-area-viewport]>div]:!block">
                 <div className="grid gap-3 sm:grid-cols-2">
                   {groupAccounts.map((acc) => {
-                    const style =
-                      accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
-                    const Icon = style.icon;
                     return (
                       <div
                         key={acc.id}
                         className="flex items-center justify-between gap-3 rounded-lg border border-border/80 p-3"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <div
-                            className={`shrink-0 rounded-lg p-2 ${style.color}`}
-                          >
-                            <Icon className="h-4 w-4 text-white" />
-                          </div>
+                          <AccountLogo
+                            type={acc.type}
+                            providerCode={acc.provider_code}
+                            size="sm"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-foreground">
                               {acc.name}

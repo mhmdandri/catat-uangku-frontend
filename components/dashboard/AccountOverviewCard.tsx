@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { ArrowRight, CreditCard, Plus } from "lucide-react";
 import type { Account } from "@/lib/types/account";
-import { accountTypeStyles, formatMoney } from "@/lib/accountHelpers";
+import { formatMoney } from "@/lib/accountHelpers";
+import { AccountLogo } from "@/components/ui/AccountLogo";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface AccountOverviewCardProps {
@@ -64,8 +65,6 @@ export function AccountOverviewCard({
       ) : (
         <div className="space-y-3">
           {visibleAccounts.map((acc) => {
-            const style = accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
-            const Icon = style.icon;
             const currency = acc.currency || "IDR";
             return (
               <div
@@ -73,9 +72,11 @@ export function AccountOverviewCard({
                 className="flex items-center justify-between gap-3 rounded-lg border border-border/70 p-2.5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className={`shrink-0 rounded-lg p-1.5 ${style.color}`}>
-                    <Icon className="h-4 w-4 text-white" />
-                  </div>
+                  <AccountLogo
+                    type={acc.type}
+                    providerCode={acc.provider_code}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">
                       {acc.name}

@@ -13,6 +13,7 @@ import { Label } from "../ui/label";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SelectCurrency } from "../SelectCurrency";
+import { AccountProviderPicker } from "./AccountProviderPicker";
 import { useDeviceStore } from "@/store/useDeviceStore";
 import { getAccountNumberFieldMeta } from "@/lib/accountHelpers";
 import { AccountType, EditAccountPayload } from "@/lib/types/account";
@@ -62,29 +63,20 @@ const SheetEdit = ({
               selesai.
             </SheetDescription>
           </SheetHeader>
-          <div className="grid flex-1 auto-rows-min gap-5 sm:gap-6">
-            <div className="grid gap-3">
-              <Label htmlFor="nama">Nama Akun</Label>
-              <Input
-                id="nama"
-                value={editForm.name}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, name: e.target.value })
-                }
-                disabled={isLoading}
-              />
-            </div>
+          <div className="grid flex-1 auto-rows-min gap-5 sm:gap-6 overflow-y-auto overflow-x-hidden">
             <div className="grid gap-3">
               <Label htmlFor="tipe">Tipe Rekening</Label>
               <Select
                 value={editForm.type}
-                onValueChange={(value: AccountType) =>
+                onValueChange={(value: AccountType) => {
+                  const typeChanged = value !== editForm.type;
                   setEditForm({
                     ...editForm,
                     type: value,
+                    provider_code: typeChanged ? null : editForm.provider_code,
                     number: value === "cash" ? null : editForm.number,
-                  })
-                }
+                  });
+                }}
                 disabled={isLoading}
               >
                 <SelectTrigger className="w-full">
@@ -96,6 +88,36 @@ const SheetEdit = ({
                   <SelectItem value="cash">Cash</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            {editForm.type !== "cash" && (
+              <div className="grid gap-3">
+                <Label htmlFor="edit-provider">
+                  {editForm.type === "bank" ? "Pilih Bank" : "Pilih E-Wallet"}
+                </Label>
+                <AccountProviderPicker
+                  id="edit-provider"
+                  accountType={editForm.type}
+                  value={editForm.provider_code}
+                  onChange={(provider) =>
+                    setEditForm({
+                      ...editForm,
+                      provider_code: provider?.slug ?? null,
+                    })
+                  }
+                  disabled={isLoading}
+                />
+              </div>
+            )}
+            <div className="grid gap-3">
+              <Label htmlFor="nama">Nama Akun</Label>
+              <Input
+                id="nama"
+                value={editForm.name}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, name: e.target.value })
+                }
+                disabled={isLoading}
+              />
             </div>
             {numberFieldMeta.visible && (
               <div className="grid gap-3">
@@ -137,9 +159,8 @@ const SheetEdit = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <Switch
-                  className="scale-110 sm:scale-125"
                   id="isActive"
                   checked={editForm?.is_active}
                   onCheckedChange={(checked) =>

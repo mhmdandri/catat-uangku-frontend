@@ -13,6 +13,7 @@ export type Account = {
   transaction_lines?: TransactionLine[];
   name: string;
   type: AccountType;
+  provider_code?: string | null;
   number?: string | null;
   currency?: string | null;
   scope: Scope;
@@ -30,6 +31,7 @@ export type AccountTotals = {
 export type EditAccountPayload = {
   name: string;
   type: AccountType;
+  provider_code?: string | null;
   currency: string;
   number?: string | null;
   is_shared?: boolean;
@@ -46,6 +48,7 @@ export type AddAccountFormData = {
   name: string;
   number: string;
   type: AccountType;
+  provider_code?: string | null;
   currency?: string | null;
   first_balance: number;
 };
@@ -53,6 +56,7 @@ export type AccountPayload = {
   group_id?: string | null;
   name: string;
   type: AccountType;
+  provider_code?: string | null;
   number?: string | null;
   first_balance: number;
   currency: string;

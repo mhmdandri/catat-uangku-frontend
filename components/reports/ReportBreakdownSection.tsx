@@ -35,7 +35,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { accountTypeStyles, formatMoney } from "@/lib/accountHelpers";
+import { formatMoney } from "@/lib/accountHelpers";
+import { AccountLogo } from "@/components/ui/AccountLogo";
 import { del } from "@/lib/axios";
 import { getAdaptiveCategoryColorVars } from "@/lib/categoryColor";
 import { getFriendlyErrorMessage } from "@/lib/errorMessages";
@@ -467,10 +468,6 @@ export default function ReportBreakdownSection({
               </div>
             ) : (
               report.accounts.map((acc) => {
-                const style =
-                  accountTypeStyles[acc.type as AccountType] ??
-                  accountTypeStyles.bank;
-                const Icon = style.icon;
                 return (
                   <div
                     key={acc.id}
@@ -478,11 +475,11 @@ export default function ReportBreakdownSection({
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <div
-                          className={`shrink-0 rounded-lg p-2 ${style.color}`}
-                        >
-                          <Icon className="h-4 w-4 text-white" />
-                        </div>
+                        <AccountLogo
+                          type={(acc.type as AccountType) || "bank"}
+                          providerCode={acc.provider_code}
+                          size="sm"
+                        />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-foreground">
                             {acc.name}

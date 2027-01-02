@@ -70,6 +70,7 @@ const AccountPage: React.FC = () => {
   const [formEdit, setFormEdit] = useState<EditAccountPayload>({
     name: "",
     type: "bank",
+    provider_code: null,
     currency: "IDR",
     number: null,
     is_shared: false,
@@ -265,6 +266,7 @@ const AccountPage: React.FC = () => {
       setFormEdit({
         name: account.name,
         type: account.type,
+        provider_code: account.provider_code ?? null,
         number: account.number ?? null,
         currency: account.currency ?? "IDR",
         is_shared: account.is_shared,
@@ -282,6 +284,10 @@ const AccountPage: React.FC = () => {
         {
           ...formEdit,
           name: formEdit.name.trim(),
+          provider_code:
+            formEdit.type === "cash"
+              ? null
+              : formEdit.provider_code?.trim() || null,
           number:
             formEdit.type === "cash" ? null : formEdit.number?.trim() || null,
         }

@@ -8,8 +8,8 @@ import {
 import React from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { AccountLogo } from "@/components/ui/AccountLogo";
 import {
-  accountTypeStyles,
   buildAccountNumber,
   formatMoney,
 } from "@/lib/accountHelpers";
@@ -43,8 +43,6 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   onEdit,
   onDelete,
 }) => {
-  const style = accountTypeStyles[account.type] ?? accountTypeStyles.bank;
-  const Icon = style.icon;
   const transactionCount =
     transactions.length || account.transaction_lines?.length || 0;
   const accountNumber = buildAccountNumber(account);
@@ -70,9 +68,11 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
         <div className="mb-4 flex items-start justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className={`${style.color} rounded-xl p-2.5 sm:p-3 shrink-0`}>
-              <Icon className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
-            </div>
+            <AccountLogo
+              type={account.type}
+              providerCode={account.provider_code}
+              size="lg"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h3 className="truncate text-base sm:text-lg text-foreground">

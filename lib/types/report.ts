@@ -39,6 +39,7 @@ export type AccountReportItem = {
   id: string;
   name: string;
   type: string;
+  provider_code?: string | null;
   currency: string;
   balance: number;
   income: number;

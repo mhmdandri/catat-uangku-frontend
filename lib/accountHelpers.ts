@@ -94,6 +94,8 @@ export const createAccountPayload = (
 ): AccountPayload => ({
   name: formData.name.trim(),
   type: formData.type,
+  provider_code:
+    formData.type === "cash" ? null : formData.provider_code?.trim() || null,
   first_balance: formData.first_balance || 0,
   number: formData.type === "cash" ? null : formData.number?.trim() || null,
   currency: formData.currency?.trim() || "IDR",
@@ -143,6 +145,7 @@ export const createInitialAccountForm = (
   name: "",
   number: "",
   type: "bank",
+  provider_code: null,
   currency:
     defaultCurrency || usePreferencesStore.getState().currency || "IDR",
   first_balance: 0,

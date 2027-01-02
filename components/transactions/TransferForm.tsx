@@ -13,6 +13,7 @@ import type { TransferRequest, TransferResponse } from "@/lib/types/transfer";
 import { useUser } from "../providers/UserProvider";
 import { useBuddyStore } from "@/store/useBuddyStore";
 import { Button } from "../ui/button";
+import { AccountLogo } from "../ui/AccountLogo";
 import CategoryIcon from "../ui/CategoryIcon";
 import {
   Dialog,
@@ -469,7 +470,14 @@ const TransferForm: React.FC<TransferFormProps> = ({
                     <SelectContent>
                       {accounts.map((acc) => (
                         <SelectItem key={acc.id} value={acc.id}>
-                          {formatAccountOptionLabel(acc)}
+                          <span className="inline-flex items-center gap-2">
+                            <AccountLogo
+                              type={acc.type}
+                              providerCode={acc.provider_code}
+                              size="xs"
+                            />
+                            <span>{formatAccountOptionLabel(acc)}</span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -492,7 +500,14 @@ const TransferForm: React.FC<TransferFormProps> = ({
                     <SelectContent>
                       {destinationAccounts.map((acc) => (
                         <SelectItem key={acc.id} value={acc.id}>
-                          {formatAccountOptionLabel(acc)}
+                          <span className="inline-flex items-center gap-2">
+                            <AccountLogo
+                              type={acc.type}
+                              providerCode={acc.provider_code}
+                              size="xs"
+                            />
+                            <span>{formatAccountOptionLabel(acc)}</span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
